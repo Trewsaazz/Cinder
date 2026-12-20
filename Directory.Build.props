@@ -1,0 +1,6 @@
+<Project>
+  <!-- Every project builds x64 only, into bin/<Configuration>/, whatever platform the solution or the caller names. -->
+  <PropertyGroup>
+    <AppendPlatformToOutputPath>false</AppendPlatformToOutputPath>
+  </PropertyGroup>
+</Project>

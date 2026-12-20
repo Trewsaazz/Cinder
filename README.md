@@ -1,0 +1,20 @@
+# Cinder
+
+A fast Windows viewer for very large log files. Status: scaffold only. It opens an empty themed window;
+there is no file-reading code yet. See [docs/README.md](docs/README.md) for the docs and
+[docs/roadmap.md](docs/roadmap.md) for what is next.
+
+Rust core (`src/Cinder.Core`) behind a C API, WPF on .NET 10 for the UI, FireStudio's design system.
+
+## Building
+
+Needs the .NET 10 SDK, Rust (stable, `x86_64-pc-windows-msvc`) and Visual Studio Build Tools with the C++
+workload (Rust's linker).
+
+```powershell
+dotnet build Cinder.slnx                 # builds the Rust core, the app and the tests
+./eng/run-tests.ps1                      # cargo test + the app tests
+./eng/snapshots.ps1                      # renders screens to artifacts/snapshots/<Theme>/*.png
+./eng/generate-tokens.ps1                # regenerates the palettes (-Check only lists files that differ)
+dotnet run --project src/Cinder.App      # starts the app (CINDER_THEME=Ignition picks a theme)
+```

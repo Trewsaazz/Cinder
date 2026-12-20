@@ -1,0 +1,130 @@
+<!--
+    Metrics (docs/theme.md, section 6): shared sizes, corner radii and spacing.
+    GENERATED from Theming/design-tokens.json by eng/generate-tokens.ps1: edit that file, not this one.
+    Views use Thickness resources for margins and padding. A window can override a key in its
+    own resources, for example a dialog sets Height.Control to 32 so its controls are larger.
+-->
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sys="clr-namespace:System;assembly=System.Runtime">
+
+    <!-- Corner radii -->
+    <CornerRadius x:Key="Radius.Small">4</CornerRadius>
+    <CornerRadius x:Key="Radius.Control">8</CornerRadius>
+    <CornerRadius x:Key="Radius.InputTop">8,8,0,0</CornerRadius>
+    <CornerRadius x:Key="Radius.Menu">12</CornerRadius>
+    <CornerRadius x:Key="Radius.Panel">16</CornerRadius>
+    <CornerRadius x:Key="Radius.Pill">16</CornerRadius>
+    <CornerRadius x:Key="Radius.Pill.Icon">14</CornerRadius>
+    <CornerRadius x:Key="Radius.Pill.Chip">12</CornerRadius>
+
+    <!-- Heights -->
+    <sys:Double x:Key="Height.TitleBar">40</sys:Double>
+    <sys:Double x:Key="Height.DialogTitleBar">36</sys:Double>
+    <sys:Double x:Key="Height.Control">32</sys:Double>
+    <sys:Double x:Key="Height.ControlLarge">32</sys:Double>
+    <sys:Double x:Key="Height.IconButton">28</sys:Double>
+    <sys:Double x:Key="Height.MenuItem">28</sys:Double>
+    <sys:Double x:Key="Height.TreeItem">24</sys:Double>
+    <sys:Double x:Key="Height.Tab">32</sys:Double>
+    <sys:Double x:Key="Height.GridRow">28</sys:Double>
+    <sys:Double x:Key="Height.StatusBar">24</sys:Double>
+
+    <!-- Padding inside controls -->
+    <Thickness x:Key="Padding.Button">16,0</Thickness>
+    <Thickness x:Key="Padding.Input">8,4</Thickness>
+
+    <!-- Spacing scale in 4 px steps -->
+    <sys:Double x:Key="Space.1">4</sys:Double>
+    <sys:Double x:Key="Space.2">8</sys:Double>
+    <sys:Double x:Key="Space.3">12</sys:Double>
+    <sys:Double x:Key="Space.4">16</sys:Double>
+    <sys:Double x:Key="Space.6">24</sys:Double>
+    <sys:Double x:Key="Space.8">32</sys:Double>
+
+    <!-- Spacing on one edge -->
+    <Thickness x:Key="Gap.Bottom.1">0,0,0,4</Thickness>
+    <Thickness x:Key="Gap.Bottom.2">0,0,0,8</Thickness>
+    <Thickness x:Key="Gap.Bottom.3">0,0,0,12</Thickness>
+    <Thickness x:Key="Gap.Bottom.4">0,0,0,16</Thickness>
+    <Thickness x:Key="Gap.Bottom.5">0,0,0,20</Thickness>
+    <Thickness x:Key="Gap.Left.1">4,0,0,0</Thickness>
+    <Thickness x:Key="Gap.Left.2">8,0,0,0</Thickness>
+    <Thickness x:Key="Gap.Left.3">12,0,0,0</Thickness>
+    <Thickness x:Key="Gap.Left.4">16,0,0,0</Thickness>
+    <Thickness x:Key="Gap.Right.1">0,0,4,0</Thickness>
+    <Thickness x:Key="Gap.Right.2">0,0,8,0</Thickness>
+    <Thickness x:Key="Gap.Right.3">0,0,12,0</Thickness>
+    <Thickness x:Key="Gap.Right.4">0,0,16,0</Thickness>
+    <Thickness x:Key="Gap.Right.5">0,0,20,0</Thickness>
+    <Thickness x:Key="Gap.Right.6">0,0,24,0</Thickness>
+    <Thickness x:Key="Gap.Top.1">0,4,0,0</Thickness>
+    <Thickness x:Key="Gap.Top.10">0,40,0,0</Thickness>
+    <Thickness x:Key="Gap.Top.2">0,8,0,0</Thickness>
+    <Thickness x:Key="Gap.Top.3">0,12,0,0</Thickness>
+    <Thickness x:Key="Gap.Top.4">0,16,0,0</Thickness>
+    <Thickness x:Key="Gap.Top.6">0,24,0,0</Thickness>
+    <Thickness x:Key="Gap.Top.7">0,28,0,0</Thickness>
+    <Thickness x:Key="Gap.Top.9">0,36,0,0</Thickness>
+
+    <!-- Spacing on multiple edges -->
+    <Thickness x:Key="Inset.All.1">4</Thickness>
+    <Thickness x:Key="Inset.All.2">8</Thickness>
+    <Thickness x:Key="Inset.All.3">12</Thickness>
+    <Thickness x:Key="Inset.All.4">16</Thickness>
+    <Thickness x:Key="Inset.All.5">20</Thickness>
+    <Thickness x:Key="Inset.Dialog">24</Thickness>
+    <Thickness x:Key="Inset.Horizontal.1.Bottom.1">4,0,4,4</Thickness>
+    <Thickness x:Key="Inset.Horizontal.12.Vertical.10">48,40</Thickness>
+    <Thickness x:Key="Inset.Horizontal.2">8,0</Thickness>
+    <Thickness x:Key="Inset.Horizontal.2.Bottom.2">8,0,8,8</Thickness>
+    <Thickness x:Key="Inset.Horizontal.2.Top.1.Bottom.2">8,4,8,8</Thickness>
+    <Thickness x:Key="Inset.Horizontal.2.Top.2.Bottom.1">8,8,8,4</Thickness>
+    <Thickness x:Key="Inset.Horizontal.2.Vertical.1">8,4</Thickness>
+    <Thickness x:Key="Inset.Horizontal.3">12,0</Thickness>
+    <Thickness x:Key="Inset.Horizontal.3.Bottom.1">12,0,12,4</Thickness>
+    <Thickness x:Key="Inset.Horizontal.3.Bottom.2">12,0,12,8</Thickness>
+    <Thickness x:Key="Inset.Horizontal.3.Bottom.3">12,0,12,12</Thickness>
+    <Thickness x:Key="Inset.Horizontal.3.Top.1.Bottom.2">12,4,12,8</Thickness>
+    <Thickness x:Key="Inset.Horizontal.3.Top.2.Bottom.3">12,8,12,12</Thickness>
+    <Thickness x:Key="Inset.Horizontal.3.Vertical.2">12,8</Thickness>
+    <Thickness x:Key="Inset.Horizontal.4.Bottom.2">16,0,16,8</Thickness>
+    <Thickness x:Key="Inset.Horizontal.4.Bottom.3">16,0,16,12</Thickness>
+    <Thickness x:Key="Inset.Horizontal.4.Bottom.4">16,0,16,16</Thickness>
+    <Thickness x:Key="Inset.Horizontal.4.Top.1.Bottom.3">16,4,16,12</Thickness>
+    <Thickness x:Key="Inset.Horizontal.4.Top.3.Bottom.2">16,12,16,8</Thickness>
+    <Thickness x:Key="Inset.Horizontal.4.Top.4.Bottom.3">16,16,16,12</Thickness>
+    <Thickness x:Key="Inset.Island">16,12</Thickness>
+    <Thickness x:Key="Inset.Left.1.Right.2">4,0,8,0</Thickness>
+    <Thickness x:Key="Inset.Left.1.Right.2.Bottom.1">4,0,8,4</Thickness>
+    <Thickness x:Key="Inset.Left.1.Top.1.Bottom.2">4,4,0,8</Thickness>
+    <Thickness x:Key="Inset.Left.1.Top.2.Bottom.1">4,8,0,4</Thickness>
+    <Thickness x:Key="Inset.Left.2.Right.1.Bottom.1">8,0,4,4</Thickness>
+    <Thickness x:Key="Inset.Left.2.Top.1">8,4,0,0</Thickness>
+    <Thickness x:Key="Inset.Left.3.Right.1">12,0,4,0</Thickness>
+    <Thickness x:Key="Inset.Left.4.Right.2">16,0,8,0</Thickness>
+    <Thickness x:Key="Inset.Left.6.Bottom.1">24,0,0,4</Thickness>
+    <Thickness x:Key="Inset.Left.6.Top.1">24,4,0,0</Thickness>
+    <Thickness x:Key="Inset.Left.6.Top.2">24,8,0,0</Thickness>
+    <Thickness x:Key="Inset.Left.7.Top.1.Bottom.2">28,4,0,8</Thickness>
+    <Thickness x:Key="Inset.Top.1.Bottom.2">0,4,0,8</Thickness>
+    <Thickness x:Key="Inset.Top.1.Bottom.3">0,4,0,12</Thickness>
+    <Thickness x:Key="Inset.Top.1.Right.2">0,4,8,0</Thickness>
+    <Thickness x:Key="Inset.Top.2.Bottom.1">0,8,0,4</Thickness>
+    <Thickness x:Key="Inset.Top.3.Bottom.1">0,12,0,4</Thickness>
+    <Thickness x:Key="Inset.Top.3.Bottom.2">0,12,0,8</Thickness>
+    <Thickness x:Key="Inset.Top.4.Bottom.2">0,16,0,8</Thickness>
+    <Thickness x:Key="Inset.Top.5.Bottom.2">0,20,0,8</Thickness>
+    <Thickness x:Key="Inset.Vertical.1">0,4</Thickness>
+    <Thickness x:Key="Inset.Vertical.1.Left.2">8,4,0,4</Thickness>
+    <Thickness x:Key="Inset.Vertical.1.Right.3">0,4,12,4</Thickness>
+    <Thickness x:Key="Inset.Vertical.1.Right.4">0,4,16,4</Thickness>
+    <Thickness x:Key="Inset.Vertical.2">0,8</Thickness>
+    <Thickness x:Key="Inset.Vertical.2.Left.3.Right.2">12,8,8,8</Thickness>
+
+    <!-- Offsets for overlapping elements -->
+    <Thickness x:Key="Offset.ObjectEditorTabRow">-4,0</Thickness>
+    <Thickness x:Key="Offset.WelcomeGlow">-92,-60,0,0</Thickness>
+    <Thickness x:Key="Offset.WelcomeShortcut">-12,0,0,4</Thickness>
+
+</ResourceDictionary>

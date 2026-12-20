@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The design tokens tool: reads src/Cinder.App/Theming/design-tokens.json and writes the palette
+    and metrics XAML in Theming/ (eng/generate-tokens.ps1 runs it). The app does not reference it, so it
+    does not ship; the app's tests do, to check the generated files and every palette's contrast.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <Platforms>x64</Platforms>
+    <PlatformTarget>x64</PlatformTarget>
+    <RootNamespace>Cinder.DesignTokens</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Cinder.Palettes\Cinder.Palettes.csproj" />
+  </ItemGroup>
+
+</Project>

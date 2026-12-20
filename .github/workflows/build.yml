@@ -1,0 +1,54 @@
+name: Build
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  build:
+    name: Build (${{ matrix.configuration }})
+    runs-on: windows-2025-vs2026
+
+    strategy:
+      fail-fast: false
+      matrix:
+        configuration: [Debug, Release]
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Cache NuGet packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ hashFiles('**/*.csproj', '**/Directory.Packages.props') }}
+          restore-keys: nuget-
+
+      - name: Cache cargo
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            target
+          key: cargo-${{ matrix.configuration }}-${{ hashFiles('Cargo.lock') }}
+
+      # The app project runs cargo build before compiling, so one command builds the Rust core too.
+      - name: Build solution
+        run: dotnet build Cinder.slnx -c ${{ matrix.configuration }}
+
+      - name: Check generated palettes are up to date
+        shell: pwsh
+        run: ./eng/generate-tokens.ps1 -Check
+
+      - name: Run tests
+        shell: pwsh
+        run: ./eng/run-tests.ps1 -Configuration ${{ matrix.configuration }}
+
+      - name: Upload app
+        if: matrix.configuration == 'Release'
+        uses: actions/upload-artifact@v4
+        with:
+          name: Cinder-win-x64
+          path: src/Cinder.App/bin/Release/net10.0-windows/
+          if-no-files-found: error

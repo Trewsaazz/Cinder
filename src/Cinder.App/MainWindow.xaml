@@ -1,0 +1,13 @@
+<Window x:Class="Cinder.App.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:res="clr-namespace:Cinder.App.Resources"
+        Style="{DynamicResource Window.Base}"
+        Title="{x:Static res:Strings.App_Name}" Width="1280" Height="800">
+    <Window.Resources>
+        <Thickness x:Key="Gap.Island">8</Thickness>
+    </Window.Resources>
+    <!-- The window canvas with one empty island, as docs/theme.md section 8 describes. The log view goes here. -->
+    <Border Margin="{DynamicResource Gap.Island}" CornerRadius="{DynamicResource Radius.Panel}"
+            Background="{DynamicResource Brush.Surface.Panel}" />
+</Window>

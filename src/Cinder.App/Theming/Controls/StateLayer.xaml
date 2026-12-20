@@ -1,0 +1,71 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:theming="clr-namespace:Cinder.App.Theming">
+    <ResourceDictionary.MergedDictionaries>
+        <ResourceDictionary Source="../Motion.xaml" />
+    </ResourceDictionary.MergedDictionaries>
+
+    <Style TargetType="theming:StateLayer">
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="IsHitTestVisible" Value="False" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="theming:StateLayer">
+                    <Grid>
+                        <VisualStateManager.CustomVisualStateManager>
+                            <theming:MotionVisualStateManager />
+                        </VisualStateManager.CustomVisualStateManager>
+                        <VisualStateManager.VisualStateGroups>
+                            <VisualStateGroup x:Name="InteractionStates">
+                                <VisualStateGroup.Transitions>
+                                    <VisualTransition To="Rest">
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="Tone" Storyboard.TargetProperty="Opacity" To="0"
+                                                             Duration="{StaticResource Motion.Short}" EasingFunction="{StaticResource Easing.Standard}" />
+                                        </Storyboard>
+                                    </VisualTransition>
+                                    <VisualTransition To="Hover">
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="Tone" Storyboard.TargetProperty="Opacity" To="0.08"
+                                                             Duration="{StaticResource Motion.Micro}" EasingFunction="{StaticResource Easing.Standard}" />
+                                        </Storyboard>
+                                    </VisualTransition>
+                                    <VisualTransition From="Active" To="Hover">
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="Tone" Storyboard.TargetProperty="Opacity" To="0.08"
+                                                             Duration="{StaticResource Motion.Short}" EasingFunction="{StaticResource Easing.Standard}" />
+                                        </Storyboard>
+                                    </VisualTransition>
+                                    <VisualTransition To="Active">
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="Tone" Storyboard.TargetProperty="Opacity" To="0.10"
+                                                             Duration="0:0:0.05" EasingFunction="{StaticResource Easing.Standard}" />
+                                        </Storyboard>
+                                    </VisualTransition>
+                                </VisualStateGroup.Transitions>
+                                <VisualState x:Name="Rest" />
+                                <VisualState x:Name="Hover">
+                                    <Storyboard>
+                                        <DoubleAnimation Storyboard.TargetName="Tone" Storyboard.TargetProperty="Opacity" To="0.08" Duration="0" />
+                                    </Storyboard>
+                                </VisualState>
+                                <VisualState x:Name="Active">
+                                    <Storyboard>
+                                        <DoubleAnimation Storyboard.TargetName="Tone" Storyboard.TargetProperty="Opacity" To="0.10" Duration="0" />
+                                    </Storyboard>
+                                </VisualState>
+                                <VisualState x:Name="Dragging">
+                                    <Storyboard>
+                                        <DoubleAnimation Storyboard.TargetName="Tone" Storyboard.TargetProperty="Opacity" To="0.16" Duration="0" />
+                                    </Storyboard>
+                                </VisualState>
+                            </VisualStateGroup>
+                        </VisualStateManager.VisualStateGroups>
+                        <Border x:Name="Tone" Opacity="0" Background="{TemplateBinding Background}"
+                                CornerRadius="{TemplateBinding CornerRadius}" />
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+</ResourceDictionary>

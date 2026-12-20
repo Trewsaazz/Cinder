@@ -1,0 +1,111 @@
+# Prerequisites
+*.d
+
+# Compiled Object files
+*.slo
+*.lo
+*.o
+*.obj
+
+# Precompiled Headers
+*.gch
+*.pch
+
+# Linker files
+*.ilk
+
+# Debugger Files
+*.pdb
+
+# Compiled Dynamic libraries
+*.so
+*.dylib
+*.dll
+*.so.*
+
+
+# Fortran module files
+*.mod
+*.smod
+
+# Compiled Static libraries
+*.lai
+*.la
+*.a
+*.lib
+
+# Executables
+*.exe
+*.out
+# (No *.app: with Windows' case-insensitive matching it would hide everything in src/Cinder.App.)
+
+# Build directories
+build/
+Build/
+build-*/
+
+# CMake generated files
+CMakeFiles/
+CMakeCache.txt
+cmake_install.cmake
+Makefile
+install_manifest.txt
+compile_commands.json
+
+# Temporary files and local runtime logs
+*.tmp
+*.log
+cinder-*.log
+*.bak
+*.swp
+
+# vcpkg
+vcpkg_installed/
+
+# debug information files
+*.dwo
+
+# test output & cache
+Testing/
+.cache/
+
+# Visual Studio / MSBuild
+.vs/
+*.user
+*.suo
+bin/
+obj/
+x64/
+[Dd]ebug/
+[Rr]elease/
+*.VC.db
+*.VC.opendb
+*.ipch
+*.tlog
+*.lastbuildstate
+*.idb
+*.exp
+
+# NuGet
+packages/
+*.nupkg
+
+# Rider / VS Code
+.idea/
+.vscode/
+
+
+# Claude Code files (local only)
+CLAUDE.md
+.claude/
+
+# Bug Log Folder
+BugLogs/
+# graphify output (rebuilt locally by /graphify)
+graphify-out/
+
+# Screen snapshots (eng/snapshots.ps1, docs/snapshots.md)
+artifacts/
+
+# Rust build output
+target/

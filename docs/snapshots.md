@@ -1,0 +1,41 @@
+# Screen snapshots
+
+Snapshots render real Cinder screens to PNG files, so a person or an AI agent can look at a screen without
+starting the app and clicking to it. Every UI change should end with rendering the screens it touches and
+looking at them.
+
+## Running them
+
+Build first (`dotnet build Cinder.slnx`), then:
+
+```powershell
+./eng/snapshots.ps1                                  # every screen, Forge and Ignition
+./eng/snapshots.ps1 -Themes all                      # every theme
+./eng/snapshots.ps1 -Themes Forge,Obsidian -Screen MainWindow
+```
+
+The images go to `artifacts/snapshots/<Theme>/<screen>.png` at the repository root (gitignored), at 2x
+scale. `CINDER_SNAPSHOTS_DIR` puts them elsewhere. The snapshots are ordinary tests with the trait
+`Category=Snapshots`, so they fail on binding errors. `./eng/run-tests.ps1` skips them unless you pass
+`-IncludeSnapshots`.
+
+## How it works
+
+- `tests/Cinder.App.Tests/Snapshots/Snapshot.cs`: `Snapshot.Render(view, theme, name)` hosts a view on a
+  panel-coloured island, `Snapshot.RenderWindow(window, theme, name)` renders a whole window. Both apply the
+  theme, let deferred layout run and write the PNG with `RenderTargetBitmap`. `Snapshot.Themes()` reads
+  `CINDER_SNAPSHOT_THEMES` (default Forge and Ignition).
+- `tests/Cinder.App.Tests/Snapshots/ScreenSnapshots.cs`: one test per screen and state. Motion is turned off
+  (`MotionSettings.OverrideForTest(false)`), so each image shows the settled state.
+
+## Screens
+
+| Test | Image | State |
+| ---- | ----- | ----- |
+| `MainWindow_Empty` | `main-window.png` | The empty themed window: canvas and one empty island |
+
+## Adding a screen
+
+Build the real view over fake data, as the feature's own view test does, then call `Snapshot.Render`
+(or `RenderWindow`) inside `Sta.Run`, with a `BindingErrors` scope that must stay empty. Add a row to the
+table above.

@@ -1,0 +1,15 @@
+<Solution>
+  <Configurations>
+    <BuildType Name="Debug" />
+    <BuildType Name="Release" />
+    <Platform Name="x64" />
+  </Configurations>
+  <Folder Name="/src/">
+    <Project Path="src/Cinder.App/Cinder.App.csproj" />
+    <Project Path="src/Cinder.DesignTokens/Cinder.DesignTokens.csproj" />
+    <Project Path="src/Cinder.Palettes/Cinder.Palettes.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Cinder.App.Tests/Cinder.App.Tests.csproj" />
+  </Folder>
+</Solution>

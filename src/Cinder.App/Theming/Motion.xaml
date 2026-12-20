@@ -1,0 +1,28 @@
+<!--
+    Motion tokens (docs/theme.md, section 12) for XAML, taken from MotionTokens so code and templates
+    share one set of values. Templates use them as StaticResource (WPF freezes storyboards inside
+    templates) in VisualTransitions under a MotionVisualStateManager, which drops every transition
+    while reduced motion is on.
+-->
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:theming="clr-namespace:Cinder.App.Theming">
+
+    <!-- Durations -->
+    <x:Static x:Key="Motion.Micro" Member="theming:MotionTokens.Micro" />
+    <x:Static x:Key="Motion.Short" Member="theming:MotionTokens.Short" />
+    <x:Static x:Key="Motion.Medium" Member="theming:MotionTokens.Medium" />
+    <x:Static x:Key="Motion.Long" Member="theming:MotionTokens.Long" />
+    <x:Static x:Key="Motion.Dialog" Member="theming:MotionTokens.Dialog" />
+    <x:Static x:Key="Motion.ActivityPass" Member="theming:MotionTokens.ActivityPass" />
+    <x:Static x:Key="Motion.Shimmer" Member="theming:MotionTokens.Shimmer" />
+    <x:Static x:Key="Motion.Glow" Member="theming:MotionTokens.Glow" />
+
+    <!-- Easing curves -->
+    <x:Static x:Key="Easing.Standard" Member="theming:MotionTokens.Standard" />
+    <x:Static x:Key="Easing.EmphasizedDecelerate" Member="theming:MotionTokens.EmphasizedDecelerate" />
+    <x:Static x:Key="Easing.EmphasizedAccelerate" Member="theming:MotionTokens.EmphasizedAccelerate" />
+    <x:Static x:Key="Easing.Exit" Member="theming:MotionTokens.Exit" />
+    <x:Static x:Key="Easing.Overshoot" Member="theming:MotionTokens.Overshoot" />
+
+</ResourceDictionary>

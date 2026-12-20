@@ -1,0 +1,144 @@
+<!--
+    Nord: the dark theme (docs/theme.md, section 4). Blue-grey, ice green and arctic tones: Nordic.
+    GENERATED from Theming/design-tokens.json by eng/generate-tokens.ps1: edit that file, not this one.
+    Every colour the app uses, by role. Views never use colour literals; they use these keys through
+    DynamicResource, so ThemeService can swap palettes at runtime. Every palette defines exactly the
+    same keys (a test checks this).
+-->
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sys="clr-namespace:System;assembly=System.Runtime">
+
+    <!-- Surfaces, darkest (canvas) to lightest (floating) -->
+    <SolidColorBrush x:Key="Brush.Surface.Window" Color="#202A2C" />
+    <SolidColorBrush x:Key="Brush.Surface.Sunken" Color="#242F31" />
+    <SolidColorBrush x:Key="Brush.Surface.Panel" Color="#293638" />
+    <SolidColorBrush x:Key="Brush.Surface.Input" Color="#242F31" />
+    <SolidColorBrush x:Key="Brush.Surface.Overlay" Color="#334346" />
+    <SolidColorBrush x:Key="Brush.Surface.Hover" Color="#344143" />
+    <SolidColorBrush x:Key="Brush.Surface.Pressed" Color="#3B4849" />
+    <SolidColorBrush x:Key="Brush.Surface.Selection" Color="#394E4D" />
+    <SolidColorBrush x:Key="Brush.Overlay.Scrim" Color="#80000000" />
+
+    <!-- Borders -->
+    <SolidColorBrush x:Key="Brush.Border.Subtle" Color="#37484A" />
+    <SolidColorBrush x:Key="Brush.Border.Default" Color="#43575A" />
+    <SolidColorBrush x:Key="Brush.Border.Control" Color="#6F807D" />
+    <SolidColorBrush x:Key="Brush.Border.Focus" Color="#8DC9BB" />
+
+    <!-- The outer ring around a focused input: the accent at 35 %. -->
+    <SolidColorBrush x:Key="Brush.Focus.Ring" Color="#598DC9BB" />
+
+    <!-- Text. OnAccent is the foreground on an accent fill and OnError the one on an error fill: each theme's darkest
+         tone or white, whichever reads better (WCAG AA). -->
+    <SolidColorBrush x:Key="Brush.Text.Primary" Color="#E6EFEC" />
+    <SolidColorBrush x:Key="Brush.Text.Secondary" Color="#C7D5D1" />
+    <SolidColorBrush x:Key="Brush.Text.Muted" Color="#A3B5B1" />
+    <SolidColorBrush x:Key="Brush.Text.OnAccent" Color="#202A2C" />
+    <SolidColorBrush x:Key="Brush.Text.OnError" Color="#202A2C" />
+    <SolidColorBrush x:Key="Brush.Link" Color="#8DC9BB" />
+    <SolidColorBrush x:Key="Brush.Link.Hover" Color="#A0DDCE" />
+
+    <!-- Accent: the theme's own colour as a fill (Accent, with Hover and Pressed), as text (Accent.Text) and as a thin mark
+         such as a tab line, a focus border or a progress bar (Accent.Indicator: the accent itself when it is visible enough
+         on the surfaces, else its nearest shade that is). -->
+    <SolidColorBrush x:Key="Brush.Accent" Color="#8DC9BB" />
+    <SolidColorBrush x:Key="Brush.Accent.Hover" Color="#98D4C6" />
+    <SolidColorBrush x:Key="Brush.Accent.Pressed" Color="#81BCAE" />
+    <SolidColorBrush x:Key="Brush.Accent.Text" Color="#8DC9BB" />
+    <SolidColorBrush x:Key="Brush.Accent.Indicator" Color="#8DC9BB" />
+
+    <!-- Flame gradient stops for the activity line and launcher. -->
+    <Color x:Key="Color.Flame.Start">#5F9A8D</Color>
+    <Color x:Key="Color.Flame.Mid">#8DC9BB</Color>
+    <Color x:Key="Color.Flame.End">#C1BC80</Color>
+
+    <!-- Status -->
+    <SolidColorBrush x:Key="Brush.Status.Success" Color="#4CC38A" />
+    <SolidColorBrush x:Key="Brush.Status.Warning" Color="#E3AE3B" />
+    <SolidColorBrush x:Key="Brush.Status.Error" Color="#FF8E78" />
+    <SolidColorBrush x:Key="Brush.Status.Info" Color="#81AEFD" />
+    <SolidColorBrush x:Key="Brush.Status.Neutral" Color="#A3B5B1" />
+
+    <!-- Data grid -->
+    <SolidColorBrush x:Key="Brush.Grid.Line" Color="#37484A" />
+    <SolidColorBrush x:Key="Brush.Grid.RowAlternate" Color="#2E3B3D" />
+
+    <!-- Staged row edits in the data grid -->
+    <SolidColorBrush x:Key="Brush.Row.Modified" Color="#3D443C" />
+    <SolidColorBrush x:Key="Brush.Row.Added" Color="#2F4541" />
+    <SolidColorBrush x:Key="Brush.Row.Deleted" Color="#473F3E" />
+    <SolidColorBrush x:Key="Brush.Row.DeletedText" Color="#A8B3B2" />
+
+    <!-- Object types in the explorer: muted tints, never red or burgundy (reserved for errors and
+         the brand). Other types use Text.Secondary. -->
+    <SolidColorBrush x:Key="Brush.Object.Table" Color="#8DAED8" />
+    <SolidColorBrush x:Key="Brush.Object.View" Color="#8CC7A4" />
+    <SolidColorBrush x:Key="Brush.Object.Routine" Color="#B7A2E8" />
+    <SolidColorBrush x:Key="Brush.Object.Trigger" Color="#E3B862" />
+    <SolidColorBrush x:Key="Brush.Object.Generator" Color="#9FB3BF" />
+
+    <!-- SQL syntax (docs/theme.md, section 4), on Surface.Panel. Identifiers use Text.Primary. -->
+    <SolidColorBrush x:Key="Brush.Syntax.Keyword" Color="#8DC9BB" />
+    <SolidColorBrush x:Key="Brush.Syntax.String" Color="#9FD3A8" />
+    <SolidColorBrush x:Key="Brush.Syntax.Number" Color="#F2B482" />
+    <SolidColorBrush x:Key="Brush.Syntax.Comment" Color="#96A7A4" />
+    <SolidColorBrush x:Key="Brush.Syntax.Type" Color="#B5A3F0" />
+    <SolidColorBrush x:Key="Brush.Syntax.Function" Color="#8CC2F5" />
+    <SolidColorBrush x:Key="Brush.Syntax.Parameter" Color="#D9D88C" />
+    <SolidColorBrush x:Key="Brush.Syntax.Operator" Color="#C7D5D1" />
+    <SolidColorBrush x:Key="Brush.Syntax.Error" Color="#FF8E78" />
+
+    <!-- SQL editor chrome (docs/theme.md, section 11): the caret's line, the bracket pair at the
+         caret, indent guides, search matches (amber, apart from the selection). -->
+    <SolidColorBrush x:Key="Brush.Editor.CurrentLine" Color="#2E3B3D" />
+    <SolidColorBrush x:Key="Brush.Editor.BracketMatch" Color="#4DA3B5B1" />
+    <SolidColorBrush x:Key="Brush.Editor.IndentGuide" Color="#37484A" />
+    <SolidColorBrush x:Key="Brush.Editor.SearchMatch" Color="#59E3AE3B" />
+
+    <!-- Debugger (docs/theme.md, section 11): the statement a debug run is paused at, and the statements of the callers waiting for it.
+         Both are a faint wash of the accent over the panel; the arrow in the gutter is Accent.Indicator. -->
+    <SolidColorBrush x:Key="Brush.Debug.CurrentStatement" Color="#2E3D3E" />
+    <SolidColorBrush x:Key="Brush.Debug.CallerStatement" Color="#2E3D3E" />
+
+    <!-- Tooltips are inverted against the theme. -->
+    <SolidColorBrush x:Key="Brush.Tooltip.Background" Color="#334346" />
+    <SolidColorBrush x:Key="Brush.Tooltip.Text" Color="#E6EFEC" />
+
+    <!-- Scrollbar thumb: muted text at 40 %, 70 % on hover. -->
+    <SolidColorBrush x:Key="Brush.Scrollbar.Thumb" Color="#66A3B5B1" />
+    <SolidColorBrush x:Key="Brush.Scrollbar.ThumbHover" Color="#B3A3B5B1" />
+
+    <!-- Shadow of floating elements. On dark, elevation is mostly shown by a lighter surface. -->
+    <Color x:Key="Color.Shadow">#000000</Color>
+    <sys:Double x:Key="Opacity.Shadow">0.4</sys:Double>
+
+    <!-- The window's Close button: Windows' own red, with white text, the same in every theme. -->
+    <SolidColorBrush x:Key="Brush.Window.CloseHover" Color="#C42B1C" />
+    <SolidColorBrush x:Key="Brush.Window.ClosePressed" Color="#A32518" />
+    <SolidColorBrush x:Key="Brush.Window.CloseText" Color="#FFFFFF" />
+
+    <!-- Docking (panels, tabs, captions), applied to AvalonDock by DockTheme -->
+    <SolidColorBrush x:Key="Brush.Dock.Background" Color="#202A2C" />
+    <SolidColorBrush x:Key="Brush.Dock.Border" Color="#00000000" />
+    <SolidColorBrush x:Key="Brush.Dock.Text" Color="#E6EFEC" />
+    <SolidColorBrush x:Key="Brush.Dock.TextSecondary" Color="#C7D5D1" />
+    <SolidColorBrush x:Key="Brush.Dock.TextMuted" Color="#A3B5B1" />
+    <SolidColorBrush x:Key="Brush.Dock.TabSelected" Color="#293638" />
+    <SolidColorBrush x:Key="Brush.Dock.TabSelectedText" Color="#E6EFEC" />
+    <SolidColorBrush x:Key="Brush.Dock.TabInactive" Color="#00000000" />
+
+    <!-- Where a dragged panel will land: the accent at 16 %. -->
+    <SolidColorBrush x:Key="Brush.Dock.DropZone" Color="#298DC9BB" />
+
+    <!-- Welcome page hero glow: the single faint radial gradient allowed by docs/theme.md, in the theme's accent. -->
+    <RadialGradientBrush x:Key="Brush.Welcome.Glow" Center="0.5,0.5" GradientOrigin="0.5,0.5" RadiusX="0.5" RadiusY="0.5">
+        <GradientStop Color="#288DC9BB" Offset="0" />
+        <GradientStop Color="#0F8DC9BB" Offset="0.55" />
+        <GradientStop Color="#00202A2C" Offset="1" />
+    </RadialGradientBrush>
+
+    <!-- Whether the theme is dark: picks the base AvalonDock theme and groups the Preferences picker. -->
+    <sys:Boolean x:Key="Theme.IsDark">True</sys:Boolean>
+
+</ResourceDictionary>
