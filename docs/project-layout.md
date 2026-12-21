@@ -11,7 +11,7 @@ What exists today. Add a row in the same change that adds a folder.
 | `global.json` | Pins the .NET SDK |
 | `docs/` | Every project document, indexed in [README.md](README.md); `plans/` for feature plans |
 | `eng/` | Scripts: `run-tests.ps1`, `snapshots.ps1`, `generate-tokens.ps1`, `generate-icons.ps1`, `generate-fonts.ps1`, `setup-graphify.ps1`; `graphify/requirements.txt` pins graphify |
-| `.github/workflows/build.yml` | CI build and tests (written but never run) |
+| `.github/workflows/build.yml` | CI build and tests in Debug and Release, generated-palette check, and Release app artifact (see [roadmap.md](roadmap.md)) |
 | `src/Cinder.Core/` | The Rust log engine, built as `cinder_core.dll`. `src/lib.rs` holds the C API |
 | `src/Cinder.App/` | The WPF app: `App`, `MainWindow`, `Resources/Strings.resx` (strings class is generated at build), `Interop/NativeCore.cs` (the P/Invoke layer) |
 | `src/Cinder.App/Theming/` | FireStudio's theming code and control styles, trimmed; `design-tokens.json` (the source), plus generated `Palettes/`, `Metrics.xaml`, `Icons.xaml`. Generated files are committed |
