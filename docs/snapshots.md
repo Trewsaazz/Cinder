@@ -36,6 +36,7 @@ scale. `CINDER_SNAPSHOTS_DIR` puts them elsewhere. The snapshots are ordinary te
 | `MainWindow_OpenLog` | `main-window-open-log.png` | An indexed log, visible line range and navigation |
 | `MainWindow_Indexing` | `main-window-indexing.png` | A partially indexed log and progress controls |
 | `MainWindow_LongLine` | `main-window-long-line.png` | Horizontal scrolling within a bounded portion of a very long line |
+| `MainWindow_Search` | `main-window-search.png` | Find options, matches, results and selected match highlighting |
 
 ## Adding a screen
 

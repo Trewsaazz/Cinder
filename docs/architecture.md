@@ -6,6 +6,8 @@ cancelled. A virtual line view displays indexed lines with line numbers, scrolli
 UTF-8, UTF-16 LE/BE, Windows-1252 and LF/CRLF are detected and can be overridden per open session.
 The viewer horizontally scrolls long lines and retrieves bounded portions of exceptionally long
 lines. Large-file navigation and all four Phase 1 performance targets were verified on a 10 GiB log.
+Phase 2 provides Find, incremental cancellable search results, next/previous navigation and in-view
+match highlighting.
 
 ## Decided
 
@@ -31,6 +33,12 @@ lines. Large-file navigation and all four Phase 1 performance targets were verif
    On Windows, the core maps short-lived read-only windows when the original file can be reopened
    with write/delete sharing denied, and uses bounded reads when it cannot. A detected file change
    ends the current operation with a reopen message. No UI concepts.
+   `SearchCursor` scans the same file snapshot sequentially in bounded chunks, independently of
+   the index. `search_text` decodes source windows and maps UTF-8 regex match positions back to
+   original byte offsets. Literal search uses overlaps to inspect lines of arbitrary length;
+   regex search uses Rust's line-oriented regex engine with a 32 MiB source-line limit. It reports
+   an error at longer regex lines and preserves prior matches. Ordered match positions are stored
+   in a temporary Rust-owned result file and paged by ordinal or visible line range.
 2. **Interop** (`src/Cinder.App/Interop/NativeCore.cs`). One `[LibraryImport]` method per export. No
    logic: convert, call, convert back.
 3. **App** (`src/Cinder.App`, WPF on .NET 10). `ShellViewModel` owns the current log document and
@@ -41,6 +49,10 @@ lines. Large-file navigation and all four Phase 1 performance targets were verif
    override reopens and reindexes the file without modifying it. Line reads report the full byte
    length and an aligned, bounded slice. The virtual view uses horizontal scrolling inside each
    loaded portion and a byte-position scrollbar for lines exceeding the slice budget.
+   `Features/Search` owns query options, progress, result paging and selected-match navigation.
+   The viewer resumes indexing when needed to navigate to a matching line, loads the appropriate
+   long-line portion and highlights the intersecting ranges in visible rows. Closing or changing
+   a search releases its temporary result store and clears marks; cancelling retains partial results.
    `RecentFilesStore` persists successful opens under local app data. Async session methods run
    bounded native operations off the UI thread, and the managed safe handle releases the Rust session.
 
@@ -56,8 +68,11 @@ Rules for every export (also in the header comment of `src/Cinder.Core/src/lib.r
   `cinder_*_free` function. The app never frees Rust memory, and Rust never frees .NET memory.
 - **Strings are UTF-8 pointer plus length**, never NUL-terminated.
 - **Versioning:** `ABI_VERSION` in `lib.rs` and `NativeCore.ExpectedAbiVersion` change together on any
-  change the app must know about. `App.OnStartup` refuses to start on a mismatch. Version 5 supports
-  session open/free with format selection and metadata, bounded reads, incremental indexing and indexed line slices.
+  change the app must know about. `App.OnStartup` refuses to start on a mismatch. Version 6 supports
+  session open/free with format selection and metadata, bounded reads, incremental indexing, indexed
+  line slices, and search handles with incremental steps, progress, result pages, visible match
+  ranges and cancellation. The app passes the originating file session to each search step and
+  releases the search handle when its results are obsolete.
 - **Errors** are returned as codes. `cinder_last_error` copies the UTF-8 error message into a caller-owned
   buffer on the same thread, before the next operation. `NativeCore` turns a failed status into
   `CoreException` on the managed side.
@@ -96,3 +111,6 @@ following, and the Preferences-driven appearance settings.
 - Encoding and long-line tests cover automatic and manual formats, character-aligned slices, and
   horizontal navigation. The opt-in 10 GiB benchmark verifies offsets beyond 4 GiB and records
   throughput, memory use and navigation timings (see [performance.md](performance.md)).
+- Search tests cover case, word boundaries, regex including zero-length matches and invalid syntax,
+  byte offsets for multiple encodings, literal window boundaries, the explicit regex-line limit,
+  incremental/cancelled results and paging, match navigation, stale-query handling and highlights.

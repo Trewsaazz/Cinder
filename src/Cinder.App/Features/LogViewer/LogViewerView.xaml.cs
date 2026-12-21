@@ -2,14 +2,81 @@ using System.Windows.Controls;
 using System.Windows;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
+using System.Windows.Documents;
+using System.Windows.Media;
+using System.Windows.Threading;
+using System.ComponentModel;
+using Cinder.App.Features.Search;
 
 namespace Cinder.App.Features.LogViewer;
 
 public partial class LogViewerView : UserControl
 {
-    public LogViewerView() => InitializeComponent();
+    private ulong? _pendingMatch;
+
+    public LogViewerView()
+    {
+        InitializeComponent();
+        DataContextChanged += OnModelChanged;
+        Loaded += (_, _) => OnSearchMatchNavigated(this, EventArgs.Empty);
+    }
 
     private LogViewerViewModel? Model => DataContext as LogViewerViewModel;
+
+    private void OnModelChanged(object sender, DependencyPropertyChangedEventArgs e)
+    {
+        if (e.OldValue is LogViewerViewModel previous)
+        {
+            previous.SearchMatchNavigated -= OnSearchMatchNavigated;
+            previous.PropertyChanged -= OnModelPropertyChanged;
+        }
+        if (e.NewValue is LogViewerViewModel current)
+        {
+            current.SearchMatchNavigated += OnSearchMatchNavigated;
+            current.PropertyChanged += OnModelPropertyChanged;
+        }
+        OnSearchMatchNavigated(this, EventArgs.Empty);
+    }
+
+    private void OnSearchMatchNavigated(object? sender, EventArgs e)
+    {
+        _pendingMatch = Model?.Search.SelectedMatch?.Index;
+        if (_pendingMatch.HasValue) Dispatcher.BeginInvoke(DispatcherPriority.Loaded, ScrollToSelectedMatch);
+    }
+
+    private void OnModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (_pendingMatch.HasValue && e.PropertyName == nameof(LogViewerViewModel.DisplayRows))
+            Dispatcher.BeginInvoke(DispatcherPriority.Loaded, ScrollToSelectedMatch);
+    }
+
+    private void ScrollToSelectedMatch()
+    {
+        if (_pendingMatch is not { } index || Model?.Search.SelectedMatch is not { } match || match.Index != index) return;
+        var row = Model.DisplayRows.FirstOrDefault(item => item.Line.Number == match.LineNumber);
+        if (row is null || !row.Highlights.Any(span => span.Selected)) return;
+        TextScroll.UpdateLayout();
+        var container = TextRows.ItemContainerGenerator.ContainerFromItem(row);
+        if (container is null || FindTextBlock(container) is not { } block) return;
+        var selected = block.Inlines.OfType<Run>().FirstOrDefault(HighlightedText.IsSelected);
+        if (selected is null) return;
+        var rect = selected.ContentStart.GetCharacterRect(LogicalDirection.Forward);
+        if (rect.IsEmpty) return;
+        if (rect.Left < TextScroll.HorizontalOffset || rect.Right > TextScroll.HorizontalOffset + TextScroll.ViewportWidth)
+        {
+            TextScroll.ScrollToHorizontalOffset(Math.Max(0, rect.Left - 16));
+            TextScroll.UpdateLayout();
+        }
+        _pendingMatch = null;
+    }
+
+    private static TextBlock? FindTextBlock(DependencyObject parent)
+    {
+        if (parent is TextBlock block) return block;
+        for (var index = 0; index < VisualTreeHelper.GetChildrenCount(parent); index++)
+            if (FindTextBlock(VisualTreeHelper.GetChild(parent, index)) is { } child) return child;
+        return null;
+    }
 
     private async void OnViewportLoaded(object sender, RoutedEventArgs e) => await UpdateViewportAsync();
     private async void OnViewportChanged(object sender, SizeChangedEventArgs e) => await UpdateViewportAsync();

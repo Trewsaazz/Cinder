@@ -9,17 +9,20 @@
 
 mod file_session;
 mod line_index;
+mod search;
+mod search_text;
 mod text_format;
 
 use file_session::{FileSession, LineSlice};
 use line_index::IndexProgress;
+use search::{SearchCursor, SearchMatch, SearchProgress};
 use std::cell::RefCell;
 use std::panic::{UnwindSafe, catch_unwind};
 use std::{path::Path, ptr, slice, str};
 use text_format::{FormatInfo, FormatOptions};
 
 /// Bumped on every change to the C API that the app must know about. The app refuses to start on a mismatch.
-pub const ABI_VERSION: u32 = 5;
+pub const ABI_VERSION: u32 = 6;
 
 const OK: i32 = 0;
 const INVALID_ARGUMENT: i32 = 1;
@@ -223,6 +226,170 @@ pub unsafe extern "C" fn cinder_session_read_line(
     })
 }
 
+/// Create a search cursor for an open file snapshot. Flags are case-sensitive (1), whole-word
+/// (2) and regular expression (4). The caller must pass the same file session to each step.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn cinder_search_new(
+    session: *const FileSession,
+    query: *const u8,
+    length: usize,
+    flags: u32,
+    output: *mut *mut SearchCursor,
+) -> i32 {
+    call(|| {
+        if output.is_null() {
+            return fail(INVALID_ARGUMENT, "Missing search output");
+        }
+        unsafe {
+            *output = ptr::null_mut();
+        }
+        if session.is_null() || query.is_null() || length == 0 || length > isize::MAX as usize {
+            return fail(INVALID_ARGUMENT, "Missing search pattern or file session");
+        }
+        let query = match str::from_utf8(unsafe { slice::from_raw_parts(query, length) }) {
+            Ok(query) => query,
+            Err(error) => return fail(INVALID_ARGUMENT, error),
+        };
+        match SearchCursor::new(unsafe { &*session }, query, flags) {
+            Ok(search) => {
+                unsafe {
+                    *output = Box::into_raw(Box::new(search));
+                }
+                OK
+            }
+            Err(error) => fail(IO_ERROR, error),
+        }
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn cinder_search_step(
+    session: *const FileSession,
+    search: *const SearchCursor,
+    progress: *mut SearchProgress,
+) -> i32 {
+    call(|| {
+        if session.is_null() || search.is_null() || progress.is_null() {
+            return fail(
+                INVALID_ARGUMENT,
+                "Invalid search session or progress pointer",
+            );
+        }
+        match unsafe { &*search }.step(unsafe { &*session }) {
+            Ok(value) => {
+                unsafe {
+                    *progress = value;
+                }
+                OK
+            }
+            Err(error) => fail(IO_ERROR, error),
+        }
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn cinder_search_progress(
+    search: *const SearchCursor,
+    progress: *mut SearchProgress,
+) -> i32 {
+    call(|| {
+        if search.is_null() || progress.is_null() {
+            return fail(INVALID_ARGUMENT, "Invalid search or progress pointer");
+        }
+        match unsafe { &*search }.progress() {
+            Ok(value) => {
+                unsafe {
+                    *progress = value;
+                }
+                OK
+            }
+            Err(error) => fail(IO_ERROR, error),
+        }
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn cinder_search_page(
+    search: *const SearchCursor,
+    start: u64,
+    buffer: *mut SearchMatch,
+    capacity: usize,
+    written: *mut usize,
+) -> i32 {
+    call(|| {
+        if search.is_null()
+            || buffer.is_null()
+            || written.is_null()
+            || capacity == 0
+            || capacity > 512
+        {
+            return fail(INVALID_ARGUMENT, "Invalid search result page buffer");
+        }
+        let buffer = unsafe { slice::from_raw_parts_mut(buffer, capacity) };
+        match unsafe { &*search }.page(start, buffer) {
+            Ok(count) => {
+                unsafe {
+                    *written = count;
+                }
+                OK
+            }
+            Err(error) => fail(IO_ERROR, error),
+        }
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn cinder_search_line_matches(
+    search: *const SearchCursor,
+    line: u64,
+    start: u64,
+    end: u64,
+    buffer: *mut SearchMatch,
+    capacity: usize,
+    written: *mut usize,
+) -> i32 {
+    call(|| {
+        if search.is_null()
+            || buffer.is_null()
+            || written.is_null()
+            || end < start
+            || capacity == 0
+            || capacity > 16384
+        {
+            return fail(INVALID_ARGUMENT, "Invalid visible match buffer");
+        }
+        let buffer = unsafe { slice::from_raw_parts_mut(buffer, capacity) };
+        match unsafe { &*search }.line_matches(line, start, end, buffer) {
+            Ok(count) => {
+                unsafe {
+                    *written = count;
+                }
+                OK
+            }
+            Err(error) => fail(IO_ERROR, error),
+        }
+    })
+}
+
+/// Signal cancellation without waiting for the search state lock. The partial result store stays valid.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn cinder_search_cancel(search: *const SearchCursor) {
+    guard((), || {
+        if !search.is_null() {
+            unsafe { &*search }.cancel();
+        }
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn cinder_search_free(search: *mut SearchCursor) {
+    guard((), || {
+        if !search.is_null() {
+            drop(unsafe { Box::from_raw(search) });
+        }
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -299,6 +466,64 @@ mod tests {
             );
             assert!(session.is_null());
             assert!(cinder_last_error(ptr::null_mut(), 0) > 0);
+        }
+    }
+
+    #[test]
+    fn search_exports_return_matching_occurrences_and_release_handles() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("query.log");
+        std::fs::write(&path, b"error ERROR\nother\n").unwrap();
+        let path = path.to_str().unwrap().as_bytes();
+        let mut file = ptr::null_mut();
+        let mut length = 0;
+        let mut format = FormatInfo::default();
+        let mut search = ptr::null_mut();
+        let mut progress = SearchProgress::default();
+        let mut page = [SearchMatch::default(); 2];
+        let mut written = 0;
+        unsafe {
+            assert_eq!(
+                cinder_session_open(
+                    path.as_ptr(),
+                    path.len(),
+                    0,
+                    0,
+                    &mut file,
+                    &mut length,
+                    &mut format
+                ),
+                OK
+            );
+            assert_eq!(
+                cinder_search_new(file, b"error".as_ptr(), 5, 0, &mut search),
+                OK
+            );
+            assert_eq!(cinder_search_step(file, search, &mut progress), OK);
+            assert_eq!(progress.match_count, 2);
+            assert_eq!(
+                cinder_search_page(search, 0, page.as_mut_ptr(), page.len(), &mut written),
+                OK
+            );
+            assert_eq!(written, 2);
+            assert_eq!((page[1].line, page[1].offset), (0, 6));
+            assert_eq!(
+                cinder_search_line_matches(
+                    search,
+                    0,
+                    7,
+                    9,
+                    page.as_mut_ptr(),
+                    page.len(),
+                    &mut written
+                ),
+                OK
+            );
+            assert_eq!(written, 1);
+            assert_eq!(page[0].index, 1);
+            cinder_search_cancel(search);
+            cinder_search_free(search);
+            cinder_session_free(file);
         }
     }
 }

@@ -11,7 +11,40 @@ namespace Cinder.App.Interop;
 internal static partial class NativeCore
 {
     // The version of the C API this app was written against; keep in step with ABI_VERSION in lib.rs.
-    public const uint ExpectedAbiVersion = 5;
+    public const uint ExpectedAbiVersion = 6;
+
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct NativeSearchProgress
+    {
+        public ulong BytesScanned;
+        public ulong MatchCount;
+        public uint Complete;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct NativeSearchMatch
+    {
+        public ulong Index;
+        public ulong Line;
+        public ulong LineStart;
+        public ulong Offset;
+        public ulong Length;
+    }
+
+    [LibraryImport("cinder_core", EntryPoint = "cinder_search_new")]
+    private static unsafe partial int SearchNewNative(SessionHandle session, byte* query, nuint length, uint flags, out nint search);
+    [LibraryImport("cinder_core", EntryPoint = "cinder_search_step")]
+    private static partial int SearchStepNative(SessionHandle session, SearchHandle search, out NativeSearchProgress progress);
+    [LibraryImport("cinder_core", EntryPoint = "cinder_search_progress")]
+    private static partial int SearchProgressNative(SearchHandle search, out NativeSearchProgress progress);
+    [LibraryImport("cinder_core", EntryPoint = "cinder_search_page")]
+    private static unsafe partial int SearchPageNative(SearchHandle search, ulong start, NativeSearchMatch* buffer, nuint capacity, out nuint written);
+    [LibraryImport("cinder_core", EntryPoint = "cinder_search_line_matches")]
+    private static unsafe partial int SearchLineNative(SearchHandle search, ulong line, ulong start, ulong end, NativeSearchMatch* buffer, nuint capacity, out nuint written);
+    [LibraryImport("cinder_core", EntryPoint = "cinder_search_cancel")]
+    internal static partial void CancelSearch(SearchHandle search);
+    [LibraryImport("cinder_core", EntryPoint = "cinder_search_free")]
+    internal static partial void FreeSearch(nint search);
 
     [StructLayout(LayoutKind.Sequential)]
     internal struct NativeFormatInfo
@@ -95,6 +128,50 @@ internal static partial class NativeCore
         }
     }
 
+    public static unsafe SearchHandle NewSearch(SessionHandle session, string query, uint flags)
+    {
+        var bytes = Encoding.UTF8.GetBytes(query);
+        fixed (byte* pointer = bytes)
+        {
+            Check(SearchNewNative(session, pointer, (nuint)bytes.Length, flags, out var search));
+            return new SearchHandle(search);
+        }
+    }
+
+    public static NativeSearchProgress SearchStep(SessionHandle session, SearchHandle search)
+    {
+        Check(SearchStepNative(session, search, out var progress));
+        return progress;
+    }
+
+    public static NativeSearchProgress SearchProgress(SearchHandle search)
+    {
+        Check(SearchProgressNative(search, out var progress));
+        return progress;
+    }
+
+    public static unsafe NativeSearchMatch[] SearchPage(SearchHandle search, ulong start, int count)
+    {
+        var results = new NativeSearchMatch[count];
+        fixed (NativeSearchMatch* buffer = results)
+        {
+            Check(SearchPageNative(search, start, buffer, (nuint)results.Length, out var written));
+            Array.Resize(ref results, checked((int)written));
+        }
+        return results;
+    }
+
+    public static unsafe NativeSearchMatch[] SearchLine(SearchHandle search, ulong line, ulong start, int length)
+    {
+        var results = new NativeSearchMatch[length + 2];
+        fixed (NativeSearchMatch* buffer = results)
+        {
+            Check(SearchLineNative(search, line, start, start + (ulong)length, buffer, (nuint)results.Length, out var written));
+            Array.Resize(ref results, checked((int)written));
+        }
+        return results;
+    }
+
     private static unsafe void Check(int code)
     {
         if (code == 0)
@@ -110,6 +187,12 @@ internal static partial class NativeCore
         }
         throw new CoreException(message);
     }
+}
+
+internal sealed class SearchHandle : SafeHandleZeroOrMinusOneIsInvalid
+{
+    public SearchHandle(nint value) : base(true) => SetHandle(value);
+    protected override bool ReleaseHandle() { NativeCore.FreeSearch(handle); return true; }
 }
 
 internal sealed class SessionHandle : SafeHandleZeroOrMinusOneIsInvalid

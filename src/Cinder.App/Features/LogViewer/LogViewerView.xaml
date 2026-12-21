@@ -1,24 +1,27 @@
 <UserControl x:Class="Cinder.App.Features.LogViewer.LogViewerView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:res="clr-namespace:Cinder.App.Resources">
+             xmlns:res="clr-namespace:Cinder.App.Resources"
+             xmlns:search="clr-namespace:Cinder.App.Features.Search">
     <UserControl.Resources>
         <BooleanToVisibilityConverter x:Key="IndexVisibility" />
     </UserControl.Resources>
     <DockPanel>
         <DockPanel DockPanel.Dock="Top" Margin="{DynamicResource Gap.Bottom.3}">
             <StackPanel DockPanel.Dock="Right" Margin="{DynamicResource Gap.Left.3}">
-                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" IsEnabled="{Binding HasIndexedLines}">
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                    <Button Content="{x:Static res:Strings.Search_Find}" Command="{Binding Search.ShowCommand}" Style="{DynamicResource Button.Secondary}"
+                            Margin="{DynamicResource Gap.Right.3}" />
                     <TextBlock Text="{x:Static res:Strings.Log_GoToLine}" VerticalAlignment="Center"
                                Margin="{DynamicResource Gap.Right.2}" />
-                    <TextBox Width="100" Text="{Binding JumpLine, UpdateSourceTrigger=PropertyChanged}"
+                    <TextBox Width="100" Text="{Binding JumpLine, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding HasIndexedLines}"
                              AutomationProperties.Name="{x:Static res:Strings.Log_GoToLine}">
                         <TextBox.InputBindings>
                             <KeyBinding Key="Enter" Command="{Binding JumpToLineCommand}" />
                         </TextBox.InputBindings>
                     </TextBox>
                     <Button Content="{x:Static res:Strings.Log_Go}" Command="{Binding JumpToLineCommand}"
-                            Style="{DynamicResource Button.Secondary}" Margin="{DynamicResource Gap.Left.2}" />
+                            Style="{DynamicResource Button.Secondary}" Margin="{DynamicResource Gap.Left.2}" IsEnabled="{Binding HasIndexedLines}" />
                 </StackPanel>
                 <TextBlock Text="{Binding NavigationError}" Style="{DynamicResource Text.Error}" TextWrapping="Wrap" />
             </StackPanel>
@@ -58,6 +61,8 @@
                 <ProgressBar Value="{Binding ProgressPercent, Mode=OneWay}" Maximum="100" VerticalAlignment="Center" />
             </DockPanel>
         </StackPanel>
+        <search:SearchView x:Name="FindPanel" DockPanel.Dock="Right" Width="320" Margin="{DynamicResource Gap.Left.3}"
+                           DataContext="{Binding Search}" Visibility="{Binding IsVisible, Converter={StaticResource IndexVisibility}}" />
         <Grid>
             <Grid>
                 <Grid.Style>
@@ -97,10 +102,10 @@
                     </ItemsControl>
                     <ScrollViewer x:Name="TextScroll" Grid.Column="1" Margin="{DynamicResource Gap.Left.3}"
                                   HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled" ScrollChanged="OnTextScrollChanged">
-                        <ItemsControl ItemsSource="{Binding VisibleLines}" Focusable="False">
+                        <ItemsControl x:Name="TextRows" ItemsSource="{Binding DisplayRows}" Focusable="False">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
-                                    <TextBlock Height="{DynamicResource LineHeight.Body}" Text="{Binding DisplayText}"
+                                    <TextBlock Height="{DynamicResource LineHeight.Body}" search:HighlightedText.Row="{Binding}"
                                                FontFamily="{DynamicResource Font.Code}" FontSize="{DynamicResource FontSize.Code}" />
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>

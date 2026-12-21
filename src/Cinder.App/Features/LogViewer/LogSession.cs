@@ -1,5 +1,6 @@
 using Cinder.App.Interop;
 using Cinder.App.Resources;
+using Cinder.App.Features.Search;
 
 namespace Cinder.App.Features.LogViewer;
 
@@ -8,6 +9,7 @@ internal interface ILogSession : IDisposable
     ulong Length { get; }
     LogFormatOptions Options { get; }
     LogFormatInfo Format { get; }
+    Task<ISearchSession> CreateSearchAsync(string query, SearchOptions options, CancellationToken cancellationToken);
     /// <exception cref="CoreException">The file could not be read.</exception>
     Task<string> ReadPreviewAsync(CancellationToken cancellationToken);
     /// <exception cref="CoreException">The file changed or indexing failed.</exception>
@@ -18,7 +20,8 @@ internal interface ILogSession : IDisposable
 
 internal readonly record struct IndexProgress(ulong BytesScanned, ulong LineCount, bool IsComplete, DetectedLineEndings DetectedEndings = DetectedLineEndings.None);
 
-internal sealed record LogLine(ulong Number, string Text, bool IsTruncated, ulong ByteLength = 0, ulong SliceOffset = 0)
+internal sealed record LogLine(ulong Number, string Text, bool IsTruncated, ulong ByteLength = 0, ulong SliceOffset = 0,
+    byte[]? SourceBytes = null, LogEncoding SourceEncoding = LogEncoding.Utf8)
 {
     public string DisplayText => (SliceOffset > 0 && Text.Length > 0 ? Strings.Log_PreviousText : string.Empty)
         + Text + (IsTruncated ? Strings.Log_TruncatedLine : string.Empty);
@@ -53,6 +56,18 @@ internal sealed class LogSession(SessionHandle handle, ulong length, LogFormatOp
     public LogFormatOptions Options => options;
     public LogFormatInfo Format => format;
 
+    public Task<ISearchSession> CreateSearchAsync(string query, SearchOptions searchOptions, CancellationToken cancellationToken) => Task.Run<ISearchSession>(() =>
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var search = NativeCore.NewSearch(handle, query, (uint)searchOptions);
+        if (cancellationToken.IsCancellationRequested)
+        {
+            search.Dispose();
+            cancellationToken.ThrowIfCancellationRequested();
+        }
+        return new SearchSession(handle, search, format.Encoding);
+    }, cancellationToken);
+
     public Task<string> ReadPreviewAsync(CancellationToken cancellationToken) => Task.Run(() =>
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -83,7 +98,8 @@ internal sealed class LogSession(SessionHandle handle, ulong length, LogFormatOp
             var slice = NativeCore.ReadLine(handle, line, byteOffset, buffer);
             var truncated = slice.Offset + (ulong)slice.Written < slice.Length;
             var text = LogFormat.Decode(format.Encoding, buffer.AsSpan(0, checked((int)slice.Written)), !truncated);
-            lines.Add(new(checked(line + 1), LogFormat.DisplayLine(text), truncated, slice.Length, slice.Offset));
+            lines.Add(new(checked(line + 1), LogFormat.DisplayLine(text), truncated, slice.Length, slice.Offset,
+                buffer.AsSpan(0, checked((int)slice.Written)).ToArray(), format.Encoding));
         }
         return lines;
     }, cancellationToken);
