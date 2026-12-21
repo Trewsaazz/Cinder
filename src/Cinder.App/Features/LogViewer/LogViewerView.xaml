@@ -1,0 +1,91 @@
+<UserControl x:Class="Cinder.App.Features.LogViewer.LogViewerView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:res="clr-namespace:Cinder.App.Resources">
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="IndexVisibility" />
+    </UserControl.Resources>
+    <DockPanel>
+        <DockPanel DockPanel.Dock="Top" Margin="{DynamicResource Gap.Bottom.3}">
+            <StackPanel DockPanel.Dock="Right" Margin="{DynamicResource Gap.Left.3}">
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" IsEnabled="{Binding HasIndexedLines}">
+                    <TextBlock Text="{x:Static res:Strings.Log_GoToLine}" VerticalAlignment="Center"
+                               Margin="{DynamicResource Gap.Right.2}" />
+                    <TextBox Width="100" Text="{Binding JumpLine, UpdateSourceTrigger=PropertyChanged}"
+                             AutomationProperties.Name="{x:Static res:Strings.Log_GoToLine}">
+                        <TextBox.InputBindings>
+                            <KeyBinding Key="Enter" Command="{Binding JumpToLineCommand}" />
+                        </TextBox.InputBindings>
+                    </TextBox>
+                    <Button Content="{x:Static res:Strings.Log_Go}" Command="{Binding JumpToLineCommand}"
+                            Style="{DynamicResource Button.Secondary}" Margin="{DynamicResource Gap.Left.2}" />
+                </StackPanel>
+                <TextBlock Text="{Binding NavigationError}" Style="{DynamicResource Text.Error}" TextWrapping="Wrap" />
+            </StackPanel>
+            <StackPanel>
+                <TextBlock Text="{Binding Name}" Style="{DynamicResource Text.Title}" TextTrimming="CharacterEllipsis" />
+                <TextBlock Text="{Binding Path}" Style="{DynamicResource Text.Muted}" TextTrimming="CharacterEllipsis" />
+            </StackPanel>
+        </DockPanel>
+        <StackPanel DockPanel.Dock="Bottom" Margin="{DynamicResource Gap.Top.2}">
+            <TextBlock Text="{Binding IndexError}" Style="{DynamicResource Text.Error}" TextWrapping="Wrap" />
+            <DockPanel>
+                <TextBlock DockPanel.Dock="Right" Text="{Binding Size}" Style="{DynamicResource Text.Caption}" />
+                <TextBlock Text="{Binding IndexStatus}" Style="{DynamicResource Text.Caption}" />
+            </DockPanel>
+            <DockPanel Visibility="{Binding IsIndexing, Converter={StaticResource IndexVisibility}}"
+                       Margin="{DynamicResource Gap.Top.2}">
+                <Button DockPanel.Dock="Right" Content="{x:Static res:Strings.Log_CancelIndex}" Command="{Binding CancelIndexCommand}"
+                        Style="{DynamicResource Button.Secondary}" Margin="{DynamicResource Gap.Left.2}" />
+                <ProgressBar Value="{Binding ProgressPercent, Mode=OneWay}" Maximum="100" VerticalAlignment="Center" />
+            </DockPanel>
+        </StackPanel>
+        <Grid>
+            <Grid>
+                <Grid.Style>
+                    <Style TargetType="Grid">
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding HasIndexedLines}" Value="True">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Grid.Style>
+                <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
+                    <TextBlock Text="{Binding Preview}" FontFamily="{DynamicResource Font.Code}"
+                               FontSize="{DynamicResource FontSize.Code}" />
+                </ScrollViewer>
+            </Grid>
+            <Grid Visibility="{Binding HasIndexedLines, Converter={StaticResource IndexVisibility}}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <Grid x:Name="RowsHost" ClipToBounds="True" Focusable="True" SizeChanged="OnViewportChanged"
+                      Loaded="OnViewportLoaded" PreviewMouseWheel="OnMouseWheel" PreviewKeyDown="OnViewportKeyDown"
+                      PreviewMouseLeftButtonDown="OnRowsClicked" Background="{DynamicResource Brush.Surface.Panel}">
+                    <ItemsControl ItemsSource="{Binding VisibleLines}" Focusable="False">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Grid Height="{DynamicResource LineHeight.Body}">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="92" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="{Binding Number}" TextAlignment="Right" Foreground="{DynamicResource Brush.Text.Muted}"
+                                               FontFamily="{DynamicResource Font.Code}" FontSize="{DynamicResource FontSize.Code}" />
+                                    <TextBlock Grid.Column="1" Text="{Binding DisplayText}" Margin="{DynamicResource Gap.Left.3}"
+                                               FontFamily="{DynamicResource Font.Code}" FontSize="{DynamicResource FontSize.Code}"
+                                               TextTrimming="CharacterEllipsis" />
+                                </Grid>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </Grid>
+                <ScrollBar x:Name="LineScrollBar" Grid.Column="1" Orientation="Vertical" Maximum="{Binding ScrollMaximum}"
+                           Value="{Binding ScrollPosition, Mode=OneWay}" ViewportSize="{Binding ViewportLineCount}"
+                           SmallChange="1" LargeChange="{Binding ViewportLineCount}" Scroll="OnScroll" />
+            </Grid>
+        </Grid>
+    </DockPanel>
+</UserControl>

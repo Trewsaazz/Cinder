@@ -2,10 +2,10 @@
 
 ## Status
 
-Cinder (a viewer for very large log files) has its scaffold and nothing else: a Rust core
-(`src/Cinder.Core`) that exports only the C API version, the WPF app (`src/Cinder.App`) with FireStudio's
-theming and an empty themed main window, the design-token generator, and tests and snapshots for those.
-There is no file-reading code yet. The stack is Rust core + C API + WPF on .NET 10 (decided 2026-12-20, see
+Cinder (a viewer for very large log files) has its scaffold, a Rust file session with bounded read-only
+access and a sparse line index through the C API, and a WPF file-opening workflow with recent files,
+background indexing, a virtual line view and navigation. The stack is Rust core + C API + WPF on .NET 10
+(decided 2026-12-20, see
 [docs/architecture.md](docs/architecture.md)). Do not describe anything as built that is not.
 
 ## Start here

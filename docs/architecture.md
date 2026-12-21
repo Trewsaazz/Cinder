@@ -1,8 +1,8 @@
 # Architecture
 
-**Status:** the shell exists (a themed, empty main window) and the Rust core exports one function, the
-C API version. Everything else is planned. This page says which is which; update it in the same change
-that builds each part.
+**Status:** Cinder opens a single read-only local file. The shell supports the file dialog, drag and
+drop, command-line paths and recent files. Background indexing reports progress and can be
+cancelled. A virtual line view displays indexed UTF-8 lines with line numbers, scrolling and jump to line.
 
 ## Decided
 
@@ -20,11 +20,19 @@ that builds each part.
 
 1. **Core** (`src/Cinder.Core`, Rust, a Cargo workspace member at the repo root). Built as a `cdylib`
    (`cinder_core.dll`) and an `rlib` so `cargo test` works. File access, line indexing, search and
-   tailing will live here. No UI concepts. Today it exports `cinder_abi_version` only.
+   tailing live here. `FileSession` owns a read-only file and its original length, and provides bounded
+   byte reads. `LineIndex` scans one bounded chunk at a time and stores sparse line-offset checkpoints.
+   On Windows, the core maps short-lived read-only windows when the original file can be reopened
+   with write/delete sharing denied, and uses bounded reads when it cannot. A detected file change
+   ends the current operation with a reopen message. No UI concepts.
 2. **Interop** (`src/Cinder.App/Interop/NativeCore.cs`). One `[LibraryImport]` method per export. No
    logic: convert, call, convert back.
-3. **App** (`src/Cinder.App`, WPF on .NET 10). Today: `App`, `MainWindow` and `Theming/`. View models,
-   the session layer and features are not built yet.
+3. **App** (`src/Cinder.App`, WPF on .NET 10). `ShellViewModel` owns the current log document and
+   file-opening commands. `Features/LogViewer` wraps the native session and owns the virtual line
+   viewport. It fetches bounded pages asynchronously, reuses overlapping rows and cancels outdated
+   page requests. The scrollbar reflects the indexed line count; the view model uses 64-bit offsets.
+   `RecentFilesStore` persists successful opens under local app data. Async session methods run
+   bounded native operations off the UI thread, and the managed safe handle releases the Rust session.
 
 Tests: `cargo test` for the core, `tests/Cinder.App.Tests` (xUnit v3) for the app.
 
@@ -38,9 +46,11 @@ Rules for every export (also in the header comment of `src/Cinder.Core/src/lib.r
   `cinder_*_free` function. The app never frees Rust memory, and Rust never frees .NET memory.
 - **Strings are UTF-8 pointer plus length**, never NUL-terminated.
 - **Versioning:** `ABI_VERSION` in `lib.rs` and `NativeCore.ExpectedAbiVersion` change together on any
-  change the app must know about. `App.OnStartup` refuses to start on a mismatch.
-- **Errors** are returned as codes with the message fetched by a separate call; no exceptions cross.
-  (Decide the exact shape with the first export that can fail.)
+  change the app must know about. `App.OnStartup` refuses to start on a mismatch. Version 3 supports
+  session open/free, bounded reads, incremental indexing and indexed line reads.
+- **Errors** are returned as codes. `cinder_last_error` copies the UTF-8 error message into a caller-owned
+  buffer on the same thread, before the next operation. `NativeCore` turns a failed status into
+  `CoreException` on the managed side.
 
 ## Build
 
@@ -71,3 +81,5 @@ following, and the Preferences-driven appearance settings.
 - `Theming/ThemeRulesTests`: no colour, font or spacing literals in views; only existing resource keys.
 - `Theming/ThemeServiceTests`, `CoreInteropTests` (the Rust DLL loads and reports the expected version),
   and `Snapshots/ScreenSnapshots` (see [snapshots.md](snapshots.md)).
+- Log viewer tests cover opening, recent files, indexing/cancellation, virtual page navigation and
+  the WPF entry points. Interop tests use temporary logs to verify native reads and the line index.

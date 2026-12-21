@@ -6,7 +6,7 @@ namespace Cinder.App;
 
 public partial class App : Application
 {
-    protected override void OnStartup(StartupEventArgs e)
+    protected override async void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
 
@@ -23,6 +23,10 @@ public partial class App : Application
         if (ThemeService.Parse(Environment.GetEnvironmentVariable(ThemeService.PreviewVariable)) is { } preview)
             theme.Apply(preview);
 
-        new MainWindow().Show();
+        var window = new MainWindow();
+        MainWindow = window;
+        window.Show();
+        if (e.Args.Length == 1)
+            await window.OpenPathAsync(e.Args[0]);
     }
 }

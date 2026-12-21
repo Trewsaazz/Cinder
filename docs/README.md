@@ -20,8 +20,8 @@ graph is small for now. It covers C#, XAML and Rust.
 | The code around an idea | `graphify query "<question>"` |
 | The architectural hubs | `graphify god-nodes`, or read `graphify-out/GRAPH_REPORT.md` |
 
-- This graph records definitions and structure, not calls: `callers`, `callees`, `tests`, `importers`
-  and `path` come back empty here. For who calls or tests something, grep for the name.
+- The graph records extracted and inferred relationships. Treat `callers`, `callees`, `tests`,
+  `importers` and `path` as symbol-index results and confirm them with `rg` and source inspection.
 - The graph is a snapshot from when it was built. Confirm against the source before editing.
 - After substantial changes, refresh it with `/graphify . --update`.
 - Never commit `graphify-out/`.

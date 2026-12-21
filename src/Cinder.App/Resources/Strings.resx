@@ -6,4 +6,24 @@
   <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
   <data name="Window_Close" xml:space="preserve"><value>Close</value></data>
   <data name="App_Name" xml:space="preserve"><value>Cinder</value></data>
+  <data name="Log_Open" xml:space="preserve"><value>Open file…</value></data>
+  <data name="Log_FileMenu" xml:space="preserve"><value>_File</value></data>
+  <data name="Log_OpenShortcut" xml:space="preserve"><value>Ctrl+O</value></data>
+  <data name="Log_OpenPrompt" xml:space="preserve"><value>Open a log file or drop it here.</value></data>
+  <data name="Log_RecentFiles" xml:space="preserve"><value>Recent files</value></data>
+  <data name="Log_FileFilter" xml:space="preserve"><value>Log and text files|*.log;*.txt|All files|*.*</value></data>
+  <data name="Log_CoreError" xml:space="preserve"><value>The log engine could not complete the operation.</value></data>
+  <data name="Log_OpenError" xml:space="preserve"><value>Could not open {0}. {1}</value></data>
+  <data name="Log_Opening" xml:space="preserve"><value>Opening file…</value></data>
+  <data name="Log_EmptyFile" xml:space="preserve"><value>This file is empty.</value></data>
+  <data name="Log_FileSize" xml:space="preserve"><value>{0:N0} bytes</value></data>
+  <data name="Log_TruncatedLine" xml:space="preserve"><value> …</value></data>
+  <data name="Log_IndexStarting" xml:space="preserve"><value>Indexing…</value></data>
+  <data name="Log_IndexProgress" xml:space="preserve"><value>Indexing · {0:N0} lines</value></data>
+  <data name="Log_IndexComplete" xml:space="preserve"><value>{0:N0} lines indexed</value></data>
+  <data name="Log_IndexCancelled" xml:space="preserve"><value>Indexing cancelled</value></data>
+  <data name="Log_CancelIndex" xml:space="preserve"><value>Cancel</value></data>
+  <data name="Log_GoToLine" xml:space="preserve"><value>Go to line</value></data>
+  <data name="Log_Go" xml:space="preserve"><value>Go</value></data>
+  <data name="Log_InvalidLine" xml:space="preserve"><value>Enter a line number from 1 to {0:N0}.</value></data>
 </root>

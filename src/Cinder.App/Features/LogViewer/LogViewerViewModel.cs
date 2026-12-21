@@ -1,0 +1,211 @@
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using Cinder.App.Interop;
+using Cinder.App.Resources;
+using System.Diagnostics;
+
+namespace Cinder.App.Features.LogViewer;
+
+internal sealed partial class LogViewerViewModel : ObservableObject, IDisposable
+{
+    private readonly ILogSession _session;
+    private CancellationTokenSource? _indexing;
+    private CancellationTokenSource? _pageLoad;
+    private bool _disposed;
+
+    public LogViewerViewModel(string path, ILogSession session, string preview)
+    {
+        Path = path;
+        _session = session;
+        Preview = preview.Length == 0 ? Strings.Log_EmptyFile : preview;
+    }
+
+    public string Path { get; }
+    public string Name => System.IO.Path.GetFileName(Path);
+    public string Size => string.Format(Strings.Log_FileSize, _session.Length);
+
+    [ObservableProperty]
+    public partial string Preview { get; private set; }
+    [ObservableProperty]
+    public partial bool IsIndexing { get; private set; }
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ProgressPercent))]
+    [NotifyPropertyChangedFor(nameof(HasIndexedLines))]
+    [NotifyPropertyChangedFor(nameof(ScrollMaximum))]
+    [NotifyPropertyChangedFor(nameof(ScrollPosition))]
+    public partial IndexProgress Progress { get; private set; }
+    [ObservableProperty]
+    public partial string? IndexStatus { get; private set; }
+    [ObservableProperty]
+    public partial string? IndexError { get; private set; }
+    [ObservableProperty]
+    public partial IReadOnlyList<LogLine> VisibleLines { get; private set; } = [];
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ScrollPosition))]
+    public partial ulong TopLine { get; private set; }
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ScrollMaximum))]
+    [NotifyPropertyChangedFor(nameof(ScrollPosition))]
+    public partial int ViewportLineCount { get; private set; } = 40;
+    [ObservableProperty]
+    public partial string JumpLine { get; set; } = string.Empty;
+    [ObservableProperty]
+    public partial string? NavigationError { get; private set; }
+
+    public double ProgressPercent => _session.Length == 0 ? 100 : 100d * Progress.BytesScanned / _session.Length;
+    public bool HasIndexedLines => Progress.LineCount != 0;
+    public ulong MaximumTopLine => Progress.LineCount > (ulong)ViewportLineCount ? Progress.LineCount - (ulong)ViewportLineCount : 0;
+    // WPF's scrollbar uses doubles. Whole line offsets fit exactly up to 2^53; above that use a
+    // scaled thumb while keyboard and jump navigation continue using exact 64-bit line numbers.
+    private const double MaxExactScrollRange = 1L << 53;
+    public double ScrollMaximum => Math.Min(MaximumTopLine, MaxExactScrollRange);
+    public double ScrollPosition => MaximumTopLine <= MaxExactScrollRange
+        ? TopLine : (double)TopLine / MaximumTopLine * ScrollMaximum;
+
+    public async Task IndexAsync()
+    {
+        if (_disposed || _indexing is not null)
+            return;
+        using var operation = new CancellationTokenSource();
+        _indexing = operation;
+        IsIndexing = true;
+        IndexStatus = Strings.Log_IndexStarting;
+        var timer = Stopwatch.StartNew();
+        IndexProgress progress;
+        try
+        {
+            do
+            {
+                progress = await _session.IndexNextAsync(operation.Token);
+                operation.Token.ThrowIfCancellationRequested();
+                if (progress.IsComplete || Progress.BytesScanned == 0 || timer.ElapsedMilliseconds >= 50)
+                {
+                    Progress = progress;
+                    IndexStatus = string.Format(progress.IsComplete ? Strings.Log_IndexComplete : Strings.Log_IndexProgress, progress.LineCount);
+                    var desiredCount = (int)Math.Min((ulong)ViewportLineCount, progress.LineCount - TopLine);
+                    if (desiredCount > VisibleLines.Count)
+                        await NavigateAsync(TopLine);
+                    timer.Restart();
+                }
+            } while (!progress.IsComplete);
+        }
+        catch (OperationCanceledException) when (operation.IsCancellationRequested)
+        {
+            IndexStatus = Strings.Log_IndexCancelled;
+        }
+        catch (ObjectDisposedException) when (operation.IsCancellationRequested) { }
+        catch (CoreException ex)
+        {
+            if (!operation.IsCancellationRequested)
+                IndexError = ex.Message;
+        }
+        finally
+        {
+            _indexing = null;
+            IsIndexing = false;
+        }
+    }
+
+    [RelayCommand]
+    private void CancelIndex() => _indexing?.Cancel();
+
+    public Task ResizeViewportAsync(int visibleLines)
+    {
+        var count = Math.Clamp(visibleLines, 1, 512);
+        if (count == ViewportLineCount)
+            return Task.CompletedTask;
+        ViewportLineCount = count;
+        return NavigateAsync(TopLine);
+    }
+
+    public Task ScrollToAsync(double position)
+    {
+        var value = Math.Clamp(position, 0, ScrollMaximum);
+        var line = MaximumTopLine <= MaxExactScrollRange
+            ? (ulong)Math.Round(value)
+            : value == ScrollMaximum ? MaximumTopLine : (ulong)(value / ScrollMaximum * MaximumTopLine);
+        return NavigateAsync(line);
+    }
+
+    public Task MoveByAsync(int lines)
+    {
+        var position = lines < 0
+            ? TopLine - Math.Min(TopLine, (ulong)-(long)lines)
+            : TopLine + Math.Min(MaximumTopLine - Math.Min(TopLine, MaximumTopLine), (ulong)lines);
+        return NavigateAsync(position);
+    }
+
+    [RelayCommand(AllowConcurrentExecutions = true)]
+    private Task JumpToLineAsync()
+    {
+        if (!ulong.TryParse(JumpLine, out var line) || line == 0 || line > Progress.LineCount)
+        {
+            NavigationError = string.Format(Strings.Log_InvalidLine, Progress.LineCount);
+            return Task.CompletedTask;
+        }
+        return NavigateAsync(line - 1);
+    }
+
+    public async Task NavigateAsync(ulong requestedTop)
+    {
+        if (_disposed)
+            return;
+        TopLine = Math.Min(requestedTop, MaximumTopLine);
+        NavigationError = null;
+        _pageLoad?.Cancel();
+        using var operation = new CancellationTokenSource();
+        _pageLoad = operation;
+        try
+        {
+            var count = (int)Math.Min((ulong)ViewportLineCount, Progress.LineCount - TopLine);
+            var rows = count == 0 ? [] : await ReadViewportAsync(TopLine, count, operation.Token);
+            operation.Token.ThrowIfCancellationRequested();
+            VisibleLines = rows;
+        }
+        catch (OperationCanceledException) when (operation.IsCancellationRequested) { }
+        catch (ObjectDisposedException) when (operation.IsCancellationRequested) { }
+        catch (CoreException ex)
+        {
+            if (!operation.IsCancellationRequested)
+            {
+                VisibleLines = [];
+                NavigationError = ex.Message;
+            }
+        }
+        finally
+        {
+            if (ReferenceEquals(_pageLoad, operation))
+                _pageLoad = null;
+        }
+    }
+
+    private async Task<IReadOnlyList<LogLine>> ReadViewportAsync(ulong start, int count, CancellationToken token)
+    {
+        // Reuse the overlapping part of the last loaded viewport. A small wheel movement needs
+        // only the newly exposed lines, while a jump outside the page fetches a fresh viewport.
+        var cached = VisibleLines;
+        if (cached.Count == 0)
+            return await _session.ReadLinesAsync(start, count, token);
+        var cachedStart = cached[0].Number - 1;
+        var overlapStart = Math.Max(start, cachedStart);
+        var overlapEnd = Math.Min(start + (ulong)count, cachedStart + (ulong)cached.Count);
+        if (overlapStart >= overlapEnd)
+            return await _session.ReadLinesAsync(start, count, token);
+        var rows = new List<LogLine>(count);
+        if (overlapStart > start)
+            rows.AddRange(await _session.ReadLinesAsync(start, (int)(overlapStart - start), token));
+        rows.AddRange(cached.Skip((int)(overlapStart - cachedStart)).Take((int)(overlapEnd - overlapStart)));
+        var remaining = count - rows.Count;
+        if (remaining > 0)
+            rows.AddRange(await _session.ReadLinesAsync(overlapEnd, remaining, token));
+        return rows;
+    }
+
+    public void Dispose()
+    {
+        _disposed = true;
+        _indexing?.Cancel();
+        _pageLoad?.Cancel();
+        _session.Dispose();
+    }
+}

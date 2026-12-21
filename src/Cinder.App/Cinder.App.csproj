@@ -53,6 +53,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Cinder.Palettes\Cinder.Palettes.csproj" />
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
     <EmbeddedResource Include="Theming\design-tokens.json" LogicalName="Cinder.DesignTokens.json" />
   </ItemGroup>
 
