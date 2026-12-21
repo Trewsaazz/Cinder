@@ -61,4 +61,46 @@
   <data name="Search_NoMatches" xml:space="preserve"><value>No matches</value></data>
   <data name="Search_EnterQuery" xml:space="preserve"><value>Enter a search pattern.</value></data>
   <data name="Search_IndexUnavailable" xml:space="preserve"><value>The matching line is not indexed yet.</value></data>
+  <data name="Filter_Title" xml:space="preserve"><value>Filter</value></data>
+  <data name="Filter_Clear" xml:space="preserve"><value>Clear filter</value></data>
+  <data name="Filter_Pattern" xml:space="preserve"><value>Line filter pattern</value></data>
+  <data name="Filter_Exclude" xml:space="preserve"><value>Exclude matching lines</value></data>
+  <data name="Filter_Scanning" xml:space="preserve"><value>Filtering… {0:N0} lines</value></data>
+  <data name="Filter_Complete" xml:space="preserve"><value>{0:N0} filtered lines</value></data>
+  <data name="Filter_Cancelled" xml:space="preserve"><value>Filter cancelled · partial results</value></data>
+  <data name="Filter_Stopped" xml:space="preserve"><value>Filter stopped · partial results</value></data>
+  <data name="Filter_LineUnavailable" xml:space="preserve"><value>This line is outside the available filtered results. Clear the filter to navigate to it.</value></data>
+  <data name="Level_Trace" xml:space="preserve"><value>TRACE</value></data>
+  <data name="Level_Debug" xml:space="preserve"><value>DEBUG</value></data>
+  <data name="Level_Info" xml:space="preserve"><value>INFO</value></data>
+  <data name="Level_Warning" xml:space="preserve"><value>WARN</value></data>
+  <data name="Level_Error" xml:space="preserve"><value>ERROR</value></data>
+  <data name="Level_Fatal" xml:space="preserve"><value>FATAL</value></data>
+  <data name="Annotation_Title" xml:space="preserve"><value>Marks</value></data>
+  <data name="Annotation_Rules" xml:space="preserve"><value>Highlight rules</value></data>
+  <data name="Annotation_Pattern" xml:space="preserve"><value>Highlight pattern</value></data>
+  <data name="Annotation_Colour" xml:space="preserve"><value>Highlight colour</value></data>
+  <data name="Annotation_Add" xml:space="preserve"><value>Add rule</value></data>
+  <data name="Annotation_Remove" xml:space="preserve"><value>Remove rule</value></data>
+  <data name="Annotation_Marks" xml:space="preserve"><value>Bookmarks and notes</value></data>
+  <data name="Annotation_SelectLine" xml:space="preserve"><value>Click a line number to select a line.</value></data>
+  <data name="Annotation_Line" xml:space="preserve"><value>Line {0:N0}</value></data>
+  <data name="Annotation_Bookmark" xml:space="preserve"><value>Bookmark line</value></data>
+  <data name="Annotation_Unbookmark" xml:space="preserve"><value>Remove bookmark</value></data>
+  <data name="Annotation_Note" xml:space="preserve"><value>Line note</value></data>
+  <data name="Annotation_SaveNote" xml:space="preserve"><value>Save note</value></data>
+  <data name="Annotation_ClearNote" xml:space="preserve"><value>Clear note</value></data>
+  <data name="Annotation_RuleLimit" xml:space="preserve"><value>Enter a pattern of up to 1,024 characters. Up to 32 rules are supported.</value></data>
+  <data name="Annotation_NoteLimit" xml:space="preserve"><value>Notes may contain up to 4,096 characters.</value></data>
+  <data name="Annotation_RuleTimeout" xml:space="preserve"><value>A highlight rule took too long to evaluate.</value></data>
+  <data name="Annotation_LoadError" xml:space="preserve"><value>Could not load line annotations. {0}</value></data>
+  <data name="Annotation_SaveError" xml:space="preserve"><value>Could not save line annotations. {0}</value></data>
+  <data name="Annotation_BookmarkMarker" xml:space="preserve"><value>B</value></data>
+  <data name="Annotation_NoteMarker" xml:space="preserve"><value>N</value></data>
+  <data name="Annotation_RuleMarker" xml:space="preserve"><value>H</value></data>
+  <data name="Filter_Active" xml:space="preserve"><value>Filter (active)</value></data>
+  <data name="Filter_Available" xml:space="preserve"><value>{0:N0} available in view</value></data>
+  <data name="Annotation_Bookmarked" xml:space="preserve"><value>Bookmarked</value></data>
+  <data name="Annotation_NoteDetail" xml:space="preserve"><value>Note: {0}</value></data>
+  <data name="Annotation_RuleDetail" xml:space="preserve"><value>Rule: {0}</value></data>
 </root>

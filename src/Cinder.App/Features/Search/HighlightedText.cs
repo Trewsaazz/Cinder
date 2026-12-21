@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Documents;
+using Cinder.App.Features.Annotations;
 
 namespace Cinder.App.Features.Search;
 
@@ -19,7 +20,16 @@ internal static class HighlightedText
     {
         if (element is not TextBlock block) return;
         block.Inlines.Clear();
+        block.ClearValue(TextBlock.ForegroundProperty);
         if (e.NewValue is not HighlightedLine row) return;
+        if (row.Rule is { } rule)
+            block.SetResourceReference(TextBlock.ForegroundProperty, rule.Colour switch
+            {
+                HighlightColour.Warning => "Brush.Status.Warning",
+                HighlightColour.Error => "Brush.Status.Error",
+                HighlightColour.Success => "Brush.Status.Success",
+                _ => "Brush.Status.Info"
+            });
         var text = row.Line.DisplayText;
         var position = 0;
         foreach (var span in row.Highlights)

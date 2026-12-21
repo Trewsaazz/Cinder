@@ -21,8 +21,9 @@ internal interface ILogSession : IDisposable
 internal readonly record struct IndexProgress(ulong BytesScanned, ulong LineCount, bool IsComplete, DetectedLineEndings DetectedEndings = DetectedLineEndings.None);
 
 internal sealed record LogLine(ulong Number, string Text, bool IsTruncated, ulong ByteLength = 0, ulong SliceOffset = 0,
-    byte[]? SourceBytes = null, LogEncoding SourceEncoding = LogEncoding.Utf8)
+    byte[]? SourceBytes = null, LogEncoding SourceEncoding = LogEncoding.Utf8, LogLevel Level = LogLevel.Unknown)
 {
+    public string LevelLabel => LogLevelDetector.Label(Level);
     public string DisplayText => (SliceOffset > 0 && Text.Length > 0 ? Strings.Log_PreviousText : string.Empty)
         + Text + (IsTruncated ? Strings.Log_TruncatedLine : string.Empty);
 }
@@ -91,6 +92,7 @@ internal sealed class LogSession(SessionHandle handle, ulong length, LogFormatOp
         ArgumentOutOfRangeException.ThrowIfGreaterThan(count, 512);
         var lines = new List<LogLine>(count);
         var buffer = new byte[LineSliceBytes];
+        var prefixBuffer = byteOffset == 0 ? null : new byte[(LogLevelDetector.PrefixCharacters + 1) * 4];
         for (var index = 0; index < count; index++)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -98,8 +100,14 @@ internal sealed class LogSession(SessionHandle handle, ulong length, LogFormatOp
             var slice = NativeCore.ReadLine(handle, line, byteOffset, buffer);
             var truncated = slice.Offset + (ulong)slice.Written < slice.Length;
             var text = LogFormat.Decode(format.Encoding, buffer.AsSpan(0, checked((int)slice.Written)), !truncated);
+            var prefix = text;
+            if (slice.Offset != 0 && prefixBuffer is not null)
+            {
+                var beginning = NativeCore.ReadLine(handle, line, 0, prefixBuffer);
+                prefix = LogFormat.Decode(format.Encoding, prefixBuffer.AsSpan(0, checked((int)beginning.Written)), (ulong)beginning.Written == beginning.Length);
+            }
             lines.Add(new(checked(line + 1), LogFormat.DisplayLine(text), truncated, slice.Length, slice.Offset,
-                buffer.AsSpan(0, checked((int)slice.Written)).ToArray(), format.Encoding));
+                buffer.AsSpan(0, checked((int)slice.Written)).ToArray(), format.Encoding, LogLevelDetector.Detect(prefix)));
         }
         return lines;
     }, cancellationToken);

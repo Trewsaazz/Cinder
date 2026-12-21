@@ -5,7 +5,7 @@ using Cinder.App.Resources;
 namespace Cinder.App.Features.Search;
 
 [Flags]
-internal enum SearchOptions : uint { None = 0, MatchCase = 1, WholeWord = 2, Regex = 4 }
+internal enum SearchOptions : uint { None = 0, MatchCase = 1, WholeWord = 2, Regex = 4, IncludeLines = 8, ExcludeLines = 16 }
 internal readonly record struct SearchProgress(ulong BytesScanned, ulong MatchCount, bool IsComplete);
 internal sealed record SearchMatch(ulong Index, ulong LineNumber, ulong ByteOffset, ulong ByteLength, string Excerpt)
 {
@@ -18,6 +18,7 @@ internal interface ISearchSession : IDisposable
     Task<SearchProgress> StepAsync(CancellationToken cancellationToken);
     Task<SearchProgress> GetProgressAsync(CancellationToken cancellationToken);
     Task<IReadOnlyList<SearchMatch>> ReadResultsAsync(ulong start, int count, CancellationToken cancellationToken);
+    Task<ulong> LowerBoundAsync(ulong zeroBasedLine, CancellationToken cancellationToken);
     Task<IReadOnlyList<MatchRange>> ReadLineMatchesAsync(ulong line, ulong start, int length, CancellationToken cancellationToken);
 }
 
@@ -75,6 +76,9 @@ internal sealed class SearchSession(SessionHandle file, SearchHandle search, Log
             return NativeCore.SearchLine(search, line - 1, start, length)
                 .Select(match => new MatchRange(match.Index, match.Offset, match.Length)).ToArray();
         }, cancellationToken);
+
+    public Task<ulong> LowerBoundAsync(ulong zeroBasedLine, CancellationToken cancellationToken) =>
+        Task.Run(() => NativeCore.SearchLowerBound(search, zeroBasedLine), cancellationToken);
 
     public void Dispose() => search.Dispose();
 }

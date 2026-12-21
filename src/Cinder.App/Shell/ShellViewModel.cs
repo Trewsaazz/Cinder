@@ -4,6 +4,7 @@ using System.Windows.Input;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Cinder.App.Features.LogViewer;
+using Cinder.App.Features.Annotations;
 using Cinder.App.Interop;
 using Cinder.App.Resources;
 
@@ -14,6 +15,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     private readonly ILogSessionFactory _sessions;
     private readonly IDialogService _dialogs;
     private readonly IRecentFilesStore _recentFilesStore;
+    private readonly AnnotationStore? _annotationStore;
     private CancellationTokenSource? _opening;
     private bool _disposed;
 
@@ -30,11 +32,12 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     public ObservableCollection<string> RecentFiles { get; }
     public IReadOnlyDictionary<string, ICommand> Commands { get; }
 
-    public ShellViewModel(ILogSessionFactory sessions, IDialogService dialogs, IRecentFilesStore recentFilesStore)
+    public ShellViewModel(ILogSessionFactory sessions, IDialogService dialogs, IRecentFilesStore recentFilesStore, AnnotationStore? annotationStore = null)
     {
         _sessions = sessions;
         _dialogs = dialogs;
         _recentFilesStore = recentFilesStore;
+        _annotationStore = annotationStore;
         RecentFiles = new(recentFilesStore.Load());
         Commands = new Dictionary<string, ICommand> { ["file.open"] = OpenFileCommand, ["log.find"] = FindCommand };
     }
@@ -72,7 +75,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
             var preview = await candidate.ReadPreviewAsync(operation.Token);
             operation.Token.ThrowIfCancellationRequested();
             var previous = Document;
-            opened = new(path, candidate, preview, format => OpenPathAsync(path, format));
+            opened = new(path, candidate, preview, format => OpenPathAsync(path, format), _annotationStore);
             Document = opened;
             candidate = null;
             previous?.Dispose();

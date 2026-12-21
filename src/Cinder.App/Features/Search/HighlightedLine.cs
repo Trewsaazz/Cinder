@@ -1,13 +1,24 @@
 using System.Text;
 using Cinder.App.Features.LogViewer;
 using Cinder.App.Resources;
+using Cinder.App.Features.Annotations;
 
 namespace Cinder.App.Features.Search;
 
 internal readonly record struct TextHighlight(int Start, int Length, bool Selected);
 
-internal sealed record HighlightedLine(LogLine Line, IReadOnlyList<TextHighlight> Highlights)
+internal sealed record HighlightedLine(LogLine Line, IReadOnlyList<TextHighlight> Highlights, HighlightRule? Rule = null, LineAnnotation? Annotation = null)
 {
+    public string Marks => (Annotation?.Bookmarked == true ? Strings.Annotation_BookmarkMarker : string.Empty) +
+        (!string.IsNullOrEmpty(Annotation?.Note) ? Strings.Annotation_NoteMarker : string.Empty) +
+        (Rule is not null ? Strings.Annotation_RuleMarker : string.Empty);
+    public string MarkDetails => string.Join(Environment.NewLine, new[]
+    {
+        Annotation?.Bookmarked == true ? Strings.Annotation_Bookmarked : null,
+        !string.IsNullOrEmpty(Annotation?.Note) ? string.Format(Strings.Annotation_NoteDetail, Annotation.Note) : null,
+        Rule is not null ? string.Format(Strings.Annotation_RuleDetail, Rule.Pattern) : null
+    }.Where(text => !string.IsNullOrEmpty(text)));
+
     internal static byte[] Source(LogLine line) => line.SourceBytes ?? Encoding.UTF8.GetBytes(line.Text);
 
     public static HighlightedLine Create(LogLine line, IReadOnlyList<MatchRange> ranges, ulong? selected)

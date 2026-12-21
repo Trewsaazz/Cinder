@@ -22,7 +22,7 @@ use std::{path::Path, ptr, slice, str};
 use text_format::{FormatInfo, FormatOptions};
 
 /// Bumped on every change to the C API that the app must know about. The app refuses to start on a mismatch.
-pub const ABI_VERSION: u32 = 6;
+pub const ABI_VERSION: u32 = 7;
 
 const OK: i32 = 0;
 const INVALID_ARGUMENT: i32 = 1;
@@ -339,6 +339,28 @@ pub unsafe extern "C" fn cinder_search_page(
 }
 
 #[unsafe(no_mangle)]
+pub unsafe extern "C" fn cinder_search_lower_bound(
+    search: *const SearchCursor,
+    line: u64,
+    output: *mut u64,
+) -> i32 {
+    call(|| {
+        if search.is_null() || output.is_null() {
+            return fail(INVALID_ARGUMENT, "Invalid search or line lookup output");
+        }
+        match unsafe { &*search }.lower_bound(line) {
+            Ok(value) => {
+                unsafe {
+                    *output = value;
+                }
+                OK
+            }
+            Err(error) => fail(IO_ERROR, error),
+        }
+    })
+}
+
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn cinder_search_line_matches(
     search: *const SearchCursor,
     line: u64,
@@ -522,6 +544,24 @@ mod tests {
             assert_eq!(written, 1);
             assert_eq!(page[0].index, 1);
             cinder_search_cancel(search);
+            cinder_search_free(search);
+            assert_eq!(
+                cinder_search_new(file, b"error".as_ptr(), 5, 16, &mut search),
+                OK
+            );
+            assert_eq!(cinder_search_step(file, search, &mut progress), OK);
+            assert_eq!(progress.match_count, 1);
+            let mut ordinal = u64::MAX;
+            assert_eq!(cinder_search_lower_bound(search, 1, &mut ordinal), OK);
+            assert_eq!(ordinal, 0);
+            assert_eq!(cinder_search_lower_bound(search, 2, &mut ordinal), OK);
+            assert_eq!(ordinal, 1);
+            assert_eq!(
+                cinder_search_page(search, 0, page.as_mut_ptr(), page.len(), &mut written),
+                OK
+            );
+            assert_eq!(written, 1);
+            assert_eq!(page[0].line, 1);
             cinder_search_free(search);
             cinder_session_free(file);
         }

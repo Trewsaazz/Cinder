@@ -8,6 +8,7 @@ using Cinder.App.Shell;
 using Cinder.App.Tests.Features.LogViewer;
 using Cinder.App.Features.LogViewer;
 using Cinder.App.Features.Search;
+using Cinder.App.Features.Annotations;
 
 namespace Cinder.App.Tests.Snapshots;
 
@@ -38,6 +39,14 @@ public class ScreenSnapshots
     [MemberData(nameof(Themes))]
     public void MainWindow_Search(AppTheme theme) => RenderMainWindow(theme, "main-window-search");
 
+    [Theory]
+    [MemberData(nameof(Themes))]
+    public void MainWindow_Filter(AppTheme theme) => RenderMainWindow(theme, "main-window-filter");
+
+    [Theory]
+    [MemberData(nameof(Themes))]
+    public void MainWindow_Annotations(AppTheme theme) => RenderMainWindow(theme, "main-window-annotations");
+
     private static void RenderMainWindow(AppTheme theme, string screen) => Sta.Run(() =>
     {
         using var errors = new BindingErrors();
@@ -49,7 +58,11 @@ public class ScreenSnapshots
             text = "2026-12-21 12:30:00.000 INFO  Long payload " + string.Concat(Enumerable.Repeat("sample-data-", 2500)) + " END\n" + text;
         if (screen == "main-window-search")
             text = "2026-12-21 12:30:00.000 ERROR Request failed: ERROR timeout\n" + text + "\n2026-12-21 12:31:00.000 ERROR Retry failed";
+        if (screen is "main-window-filter" or "main-window-annotations")
+            text = "2026-12-21 12:30:00.000 WARN Request timeout\n2026-12-21 12:30:01.000 ERROR Retry failed\n" + text;
         var session = new FakeLogSession(text);
+        if (screen == "main-window-filter")
+            session.OpenSearch = (_, _, _) => Task.FromResult<ISearchSession>(new FakeSearchSession([new(0, 1, 0, 0, ""), new(1, 2, 0, 0, "")]));
         if (screen == "main-window-search")
         {
             var matches = new SearchMatch[] { new(0, 1, 24, 5, "ERROR"), new(1, 1, 46, 5, "ERROR"), new(2, 202, 24, 5, "ERROR") };
@@ -72,6 +85,25 @@ public class ScreenSnapshots
             shell.Document!.Search.Show();
             shell.Document.Search.Query = "ERROR";
             shell.Document.Search.FindCommand.ExecuteAsync(null).GetAwaiter().GetResult();
+        }
+        if (screen == "main-window-filter")
+        {
+            shell.Document!.Filter.ShowCommand.Execute(null);
+            shell.Document.Filter.Query = "WARN|ERROR";
+            shell.Document.Filter.UseRegex = true;
+            shell.Document.Filter.ApplyCommand.ExecuteAsync(null).GetAwaiter().GetResult();
+        }
+        if (screen == "main-window-annotations")
+        {
+            var marks = shell.Document!.Annotations;
+            marks.ShowCommand.Execute(null);
+            marks.Pattern = "timeout";
+            marks.Colour = HighlightColour.Warning;
+            marks.AddRuleCommand.Execute(null);
+            marks.SelectLine(1);
+            marks.ToggleBookmarkCommand.Execute(null);
+            marks.Note = "Investigate timeout";
+            marks.SaveNoteCommand.Execute(null);
         }
         var window = new MainWindow(shell) { ShowActivated = false, Left = -10000, Top = -10000 };
         try

@@ -11,7 +11,7 @@ namespace Cinder.App.Interop;
 internal static partial class NativeCore
 {
     // The version of the C API this app was written against; keep in step with ABI_VERSION in lib.rs.
-    public const uint ExpectedAbiVersion = 6;
+    public const uint ExpectedAbiVersion = 7;
 
     [StructLayout(LayoutKind.Sequential)]
     internal struct NativeSearchProgress
@@ -39,6 +39,8 @@ internal static partial class NativeCore
     private static partial int SearchProgressNative(SearchHandle search, out NativeSearchProgress progress);
     [LibraryImport("cinder_core", EntryPoint = "cinder_search_page")]
     private static unsafe partial int SearchPageNative(SearchHandle search, ulong start, NativeSearchMatch* buffer, nuint capacity, out nuint written);
+    [LibraryImport("cinder_core", EntryPoint = "cinder_search_lower_bound")]
+    private static partial int SearchLowerBoundNative(SearchHandle search, ulong line, out ulong ordinal);
     [LibraryImport("cinder_core", EntryPoint = "cinder_search_line_matches")]
     private static unsafe partial int SearchLineNative(SearchHandle search, ulong line, ulong start, ulong end, NativeSearchMatch* buffer, nuint capacity, out nuint written);
     [LibraryImport("cinder_core", EntryPoint = "cinder_search_cancel")]
@@ -159,6 +161,12 @@ internal static partial class NativeCore
             Array.Resize(ref results, checked((int)written));
         }
         return results;
+    }
+
+    public static ulong SearchLowerBound(SearchHandle search, ulong line)
+    {
+        Check(SearchLowerBoundNative(search, line, out var ordinal));
+        return ordinal;
     }
 
     public static unsafe NativeSearchMatch[] SearchLine(SearchHandle search, ulong line, ulong start, int length)

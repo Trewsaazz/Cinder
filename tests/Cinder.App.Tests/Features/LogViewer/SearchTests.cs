@@ -203,5 +203,7 @@ internal sealed class FakeSearchSession(IReadOnlyList<SearchMatch> matches) : IS
         Task.FromResult<IReadOnlyList<MatchRange>>(matches.Take((int)_progress.MatchCount).Where(match => match.LineNumber == line &&
             match.ByteOffset + match.ByteLength >= start && match.ByteOffset <= start + (ulong)length)
             .Select(match => new MatchRange(match.Index, match.ByteOffset, match.ByteLength)).ToArray());
+    public Task<ulong> LowerBoundAsync(ulong zeroBasedLine, CancellationToken token) =>
+        Task.FromResult((ulong)matches.Take((int)_progress.MatchCount).Count(match => match.LineNumber - 1 < zeroBasedLine));
     public void Dispose() => IsDisposed = true;
 }

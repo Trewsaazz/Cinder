@@ -28,7 +28,7 @@ internal sealed class FakeLogSession(string text = "first\nsecond\n") : ILogSess
             var offset = (int)Math.Min(byteOffset, (ulong)bytes.Length);
             var length = Math.Min(bytes.Length - offset, LogSession.LineSliceBytes);
             return new LogLine(start + (ulong)index + 1, System.Text.Encoding.UTF8.GetString(bytes, offset, length),
-                offset + length < bytes.Length, (ulong)bytes.Length, (ulong)offset);
+                offset + length < bytes.Length, (ulong)bytes.Length, (ulong)offset, Level: LogLevelDetector.Detect(line));
         }).ToArray());
     public void Dispose() => IsDisposed = true;
 }

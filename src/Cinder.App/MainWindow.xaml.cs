@@ -1,3 +1,4 @@
+using Cinder.App.Features.Annotations;
 using System.Windows;
 using Cinder.App.Features.LogViewer;
 using Cinder.App.Shell;
@@ -8,7 +9,7 @@ public partial class MainWindow : Window
 {
     private readonly ShellViewModel _shell;
 
-    public MainWindow() : this(new ShellViewModel(new LogSessionFactory(), new DialogService(), new RecentFilesStore())) { }
+    public MainWindow() : this(new ShellViewModel(new LogSessionFactory(), new DialogService(), new RecentFilesStore(), new AnnotationStore())) { }
 
     internal MainWindow(ShellViewModel shell)
     {
