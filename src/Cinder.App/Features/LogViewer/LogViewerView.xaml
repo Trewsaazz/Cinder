@@ -27,10 +27,28 @@
                 <TextBlock Text="{Binding Path}" Style="{DynamicResource Text.Muted}" TextTrimming="CharacterEllipsis" />
             </StackPanel>
         </DockPanel>
+        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="{DynamicResource Gap.Bottom.3}">
+            <TextBlock Text="{x:Static res:Strings.Log_FormatEncoding}" VerticalAlignment="Center" Margin="{DynamicResource Gap.Right.2}" />
+            <ComboBox Width="144" ItemsSource="{Binding EncodingChoices}" DisplayMemberPath="Label" SelectedValuePath="Value"
+                      SelectedValue="{Binding EncodingChoice}" AutomationProperties.Name="{x:Static res:Strings.Log_FormatEncoding}" />
+            <TextBlock Text="{x:Static res:Strings.Log_FormatLineEndings}" VerticalAlignment="Center" Margin="{DynamicResource Inset.Horizontal.3}" />
+            <ComboBox Width="100" ItemsSource="{Binding LineModeChoices}" DisplayMemberPath="Label" SelectedValuePath="Value"
+                      SelectedValue="{Binding LineModeChoice}" AutomationProperties.Name="{x:Static res:Strings.Log_FormatLineEndings}" />
+            <Button Content="{x:Static res:Strings.Log_FormatApply}" Command="{Binding ApplyFormatCommand}"
+                    Style="{DynamicResource Button.Secondary}" Margin="{DynamicResource Gap.Left.2}" />
+        </StackPanel>
         <StackPanel DockPanel.Dock="Bottom" Margin="{DynamicResource Gap.Top.2}">
             <TextBlock Text="{Binding IndexError}" Style="{DynamicResource Text.Error}" TextWrapping="Wrap" />
+            <StackPanel Visibility="{Binding HasLongLines, Converter={StaticResource IndexVisibility}}"
+                        Margin="{DynamicResource Gap.Bottom.2}">
+                <TextBlock Text="{Binding SliceDescription}" Style="{DynamicResource Text.Caption}" />
+                <ScrollBar x:Name="SliceScrollBar" Orientation="Horizontal" Maximum="{Binding SliceScrollMaximum}"
+                           Value="{Binding SliceScrollPosition, Mode=OneWay}" SmallChange="1024" LargeChange="{Binding SliceSize}"
+                           ViewportSize="{Binding SliceSize}" Scroll="OnSliceScroll" />
+            </StackPanel>
             <DockPanel>
                 <TextBlock DockPanel.Dock="Right" Text="{Binding Size}" Style="{DynamicResource Text.Caption}" />
+                <TextBlock DockPanel.Dock="Right" Text="{Binding FormatDescription}" Style="{DynamicResource Text.Caption}" Margin="{DynamicResource Gap.Right.3}" />
                 <TextBlock Text="{Binding IndexStatus}" Style="{DynamicResource Text.Caption}" />
             </DockPanel>
             <DockPanel Visibility="{Binding IsIndexing, Converter={StaticResource IndexVisibility}}"
@@ -64,23 +82,30 @@
                 <Grid x:Name="RowsHost" ClipToBounds="True" Focusable="True" SizeChanged="OnViewportChanged"
                       Loaded="OnViewportLoaded" PreviewMouseWheel="OnMouseWheel" PreviewKeyDown="OnViewportKeyDown"
                       PreviewMouseLeftButtonDown="OnRowsClicked" Background="{DynamicResource Brush.Surface.Panel}">
-                    <ItemsControl ItemsSource="{Binding VisibleLines}" Focusable="False">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="92" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <ItemsControl ItemsSource="{Binding VisibleLines}" Focusable="False" ClipToBounds="True">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
-                                <Grid Height="{DynamicResource LineHeight.Body}">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="92" />
-                                        <ColumnDefinition Width="*" />
-                                    </Grid.ColumnDefinitions>
-                                    <TextBlock Text="{Binding Number}" TextAlignment="Right" Foreground="{DynamicResource Brush.Text.Muted}"
-                                               FontFamily="{DynamicResource Font.Code}" FontSize="{DynamicResource FontSize.Code}" />
-                                    <TextBlock Grid.Column="1" Text="{Binding DisplayText}" Margin="{DynamicResource Gap.Left.3}"
-                                               FontFamily="{DynamicResource Font.Code}" FontSize="{DynamicResource FontSize.Code}"
-                                               TextTrimming="CharacterEllipsis" />
-                                </Grid>
+                                <TextBlock Height="{DynamicResource LineHeight.Body}" Text="{Binding Number}" TextAlignment="Right"
+                                           Foreground="{DynamicResource Brush.Text.Muted}" FontFamily="{DynamicResource Font.Code}"
+                                           FontSize="{DynamicResource FontSize.Code}" />
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
+                    <ScrollViewer x:Name="TextScroll" Grid.Column="1" Margin="{DynamicResource Gap.Left.3}"
+                                  HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled" ScrollChanged="OnTextScrollChanged">
+                        <ItemsControl ItemsSource="{Binding VisibleLines}" Focusable="False">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <TextBlock Height="{DynamicResource LineHeight.Body}" Text="{Binding DisplayText}"
+                                               FontFamily="{DynamicResource Font.Code}" FontSize="{DynamicResource FontSize.Code}" />
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
                 </Grid>
                 <ScrollBar x:Name="LineScrollBar" Grid.Column="1" Orientation="Vertical" Maximum="{Binding ScrollMaximum}"
                            Value="{Binding ScrollPosition, Mode=OneWay}" ViewportSize="{Binding ViewportLineCount}"

@@ -11,18 +11,33 @@ internal sealed partial class LogViewerViewModel : ObservableObject, IDisposable
     private readonly ILogSession _session;
     private CancellationTokenSource? _indexing;
     private CancellationTokenSource? _pageLoad;
+    private ulong _loadedSliceOffset;
     private bool _disposed;
+    private readonly Func<LogFormatOptions, Task>? _applyFormat;
 
-    public LogViewerViewModel(string path, ILogSession session, string preview)
+    public LogViewerViewModel(string path, ILogSession session, string preview, Func<LogFormatOptions, Task>? applyFormat = null)
     {
         Path = path;
         _session = session;
-        Preview = preview.Length == 0 ? Strings.Log_EmptyFile : preview;
+        _applyFormat = applyFormat;
+        EncodingChoice = session.Options.Encoding;
+        LineModeChoice = session.Options.LineMode;
+        Preview = preview.Length == 0 ? Strings.Log_EmptyFile : LogFormat.DisplayPreview(preview, session.Options.LineMode);
     }
 
     public string Path { get; }
     public string Name => System.IO.Path.GetFileName(Path);
     public string Size => string.Format(Strings.Log_FileSize, _session.Length);
+    public IReadOnlyList<FormatChoice<LogEncoding>> EncodingChoices => LogFormat.Encodings;
+    public IReadOnlyList<FormatChoice<LogLineMode>> LineModeChoices => LogFormat.LineModes;
+    public string FormatDescription => LogFormat.Describe(_session.Format, _session.Options, Progress.DetectedEndings);
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(ApplyFormatCommand))]
+    public partial LogEncoding EncodingChoice { get; set; }
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(ApplyFormatCommand))]
+    public partial LogLineMode LineModeChoice { get; set; }
 
     [ObservableProperty]
     public partial string Preview { get; private set; }
@@ -33,13 +48,22 @@ internal sealed partial class LogViewerViewModel : ObservableObject, IDisposable
     [NotifyPropertyChangedFor(nameof(HasIndexedLines))]
     [NotifyPropertyChangedFor(nameof(ScrollMaximum))]
     [NotifyPropertyChangedFor(nameof(ScrollPosition))]
+    [NotifyPropertyChangedFor(nameof(FormatDescription))]
     public partial IndexProgress Progress { get; private set; }
     [ObservableProperty]
     public partial string? IndexStatus { get; private set; }
     [ObservableProperty]
     public partial string? IndexError { get; private set; }
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasLongLines))]
+    [NotifyPropertyChangedFor(nameof(SliceScrollMaximum))]
+    [NotifyPropertyChangedFor(nameof(SliceScrollPosition))]
+    [NotifyPropertyChangedFor(nameof(SliceDescription))]
     public partial IReadOnlyList<LogLine> VisibleLines { get; private set; } = [];
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SliceScrollPosition))]
+    [NotifyPropertyChangedFor(nameof(SliceDescription))]
+    public partial ulong SliceOffset { get; private set; }
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ScrollPosition))]
     public partial ulong TopLine { get; private set; }
@@ -61,6 +85,19 @@ internal sealed partial class LogViewerViewModel : ObservableObject, IDisposable
     public double ScrollMaximum => Math.Min(MaximumTopLine, MaxExactScrollRange);
     public double ScrollPosition => MaximumTopLine <= MaxExactScrollRange
         ? TopLine : (double)TopLine / MaximumTopLine * ScrollMaximum;
+    private ulong MaximumSliceOffset => SliceLimit(VisibleLines);
+    public bool HasLongLines => MaximumSliceOffset > 0;
+    public double SliceScrollMaximum => Math.Min(MaximumSliceOffset, MaxExactScrollRange);
+    public double SliceScrollPosition => MaximumSliceOffset <= MaxExactScrollRange
+        ? SliceOffset : (double)SliceOffset / MaximumSliceOffset * SliceScrollMaximum;
+    public string SliceDescription => string.Format(Strings.Log_LongLineOffset, SliceOffset, MaximumSliceOffset + (HasLongLines ? 1UL : 0UL));
+    public int SliceSize => LogSession.LineSliceBytes;
+
+    private bool CanApplyFormat() => !_disposed && _applyFormat is not null &&
+        new LogFormatOptions(EncodingChoice, LineModeChoice) != _session.Options;
+
+    [RelayCommand(CanExecute = nameof(CanApplyFormat))]
+    private Task ApplyFormatAsync() => _applyFormat?.Invoke(new(EncodingChoice, LineModeChoice)) ?? Task.CompletedTask;
 
     public async Task IndexAsync()
     {
@@ -135,6 +172,21 @@ internal sealed partial class LogViewerViewModel : ObservableObject, IDisposable
         return NavigateAsync(position);
     }
 
+    public Task ScrollLongLineAsync(double position)
+    {
+        var value = Math.Clamp(position, 0, SliceScrollMaximum);
+        SliceOffset = MaximumSliceOffset <= MaxExactScrollRange
+            ? (ulong)Math.Round(value)
+            : value == SliceScrollMaximum ? MaximumSliceOffset : (ulong)(value / SliceScrollMaximum * MaximumSliceOffset);
+        return NavigateAsync(TopLine);
+    }
+
+    private static ulong SliceLimit(IReadOnlyList<LogLine> rows)
+    {
+        var length = rows.Count == 0 ? 0 : rows.Max(line => line.ByteLength);
+        return length > LogSession.LineSliceBytes ? length - 1 : 0;
+    }
+
     [RelayCommand(AllowConcurrentExecutions = true)]
     private Task JumpToLineAsync()
     {
@@ -158,8 +210,19 @@ internal sealed partial class LogViewerViewModel : ObservableObject, IDisposable
         try
         {
             var count = (int)Math.Min((ulong)ViewportLineCount, Progress.LineCount - TopLine);
-            var rows = count == 0 ? [] : await ReadViewportAsync(TopLine, count, operation.Token);
+            var start = TopLine;
+            var offset = SliceOffset;
+            var rows = count == 0 ? [] : await ReadViewportAsync(start, count, offset, operation.Token);
             operation.Token.ThrowIfCancellationRequested();
+            var limit = SliceLimit(rows);
+            if (offset > limit)
+            {
+                offset = limit;
+                rows = count == 0 ? [] : await _session.ReadLinesAsync(start, count, operation.Token, offset);
+            }
+            operation.Token.ThrowIfCancellationRequested();
+            SliceOffset = offset;
+            _loadedSliceOffset = offset;
             VisibleLines = rows;
         }
         catch (OperationCanceledException) when (operation.IsCancellationRequested) { }
@@ -179,25 +242,25 @@ internal sealed partial class LogViewerViewModel : ObservableObject, IDisposable
         }
     }
 
-    private async Task<IReadOnlyList<LogLine>> ReadViewportAsync(ulong start, int count, CancellationToken token)
+    private async Task<IReadOnlyList<LogLine>> ReadViewportAsync(ulong start, int count, ulong offset, CancellationToken token)
     {
         // Reuse the overlapping part of the last loaded viewport. A small wheel movement needs
         // only the newly exposed lines, while a jump outside the page fetches a fresh viewport.
         var cached = VisibleLines;
-        if (cached.Count == 0)
-            return await _session.ReadLinesAsync(start, count, token);
+        if (cached.Count == 0 || _loadedSliceOffset != offset)
+            return await _session.ReadLinesAsync(start, count, token, offset);
         var cachedStart = cached[0].Number - 1;
         var overlapStart = Math.Max(start, cachedStart);
         var overlapEnd = Math.Min(start + (ulong)count, cachedStart + (ulong)cached.Count);
         if (overlapStart >= overlapEnd)
-            return await _session.ReadLinesAsync(start, count, token);
+            return await _session.ReadLinesAsync(start, count, token, offset);
         var rows = new List<LogLine>(count);
         if (overlapStart > start)
-            rows.AddRange(await _session.ReadLinesAsync(start, (int)(overlapStart - start), token));
+            rows.AddRange(await _session.ReadLinesAsync(start, (int)(overlapStart - start), token, offset));
         rows.AddRange(cached.Skip((int)(overlapStart - cachedStart)).Take((int)(overlapEnd - overlapStart)));
         var remaining = count - rows.Count;
         if (remaining > 0)
-            rows.AddRange(await _session.ReadLinesAsync(overlapEnd, remaining, token));
+            rows.AddRange(await _session.ReadLinesAsync(overlapEnd, remaining, token, offset));
         return rows;
     }
 

@@ -1,7 +1,8 @@
 # Cinder
 
 A fast Windows viewer for very large log files. Cinder opens a read-only local log file, indexes its
-lines in the background and displays a virtual line view with scrolling and jump to line.
+lines in the background and displays a virtual line view with scrolling and jump to line. It supports
+UTF-8, UTF-16 and Windows-1252, and has been benchmarked on a 10 GiB file.
 See [docs/README.md](docs/README.md) for the docs and
 [docs/roadmap.md](docs/roadmap.md) for what is next.
 
@@ -16,6 +17,7 @@ workload (Rust's linker).
 dotnet build Cinder.slnx                 # builds the Rust core, the app and the tests
 ./eng/run-tests.ps1                      # cargo test + the app tests
 ./eng/snapshots.ps1                      # renders screens to artifacts/snapshots/<Theme>/*.png
+./eng/benchmark-logs.ps1                 # opt-in 10 GiB Release benchmark
 ./eng/generate-tokens.ps1                # regenerates the palettes (-Check only lists files that differ)
 dotnet run --project src/Cinder.App      # starts the app (CINDER_THEME=Ignition picks a theme)
 dotnet run --project src/Cinder.App -- "C:\Logs\sample.log"   # opens a log by path

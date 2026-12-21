@@ -26,4 +26,20 @@
   <data name="Log_GoToLine" xml:space="preserve"><value>Go to line</value></data>
   <data name="Log_Go" xml:space="preserve"><value>Go</value></data>
   <data name="Log_InvalidLine" xml:space="preserve"><value>Enter a line number from 1 to {0:N0}.</value></data>
+  <data name="Log_FormatEncoding" xml:space="preserve"><value>Encoding</value></data>
+  <data name="Log_FormatLineEndings" xml:space="preserve"><value>Line endings</value></data>
+  <data name="Log_FormatApply" xml:space="preserve"><value>Apply</value></data>
+  <data name="Log_FormatAuto" xml:space="preserve"><value>Auto</value></data>
+  <data name="Log_FormatUtf8" xml:space="preserve"><value>UTF-8</value></data>
+  <data name="Log_FormatUtf16Le" xml:space="preserve"><value>UTF-16 LE</value></data>
+  <data name="Log_FormatUtf16Be" xml:space="preserve"><value>UTF-16 BE</value></data>
+  <data name="Log_FormatWindows1252" xml:space="preserve"><value>Windows-1252</value></data>
+  <data name="Log_FormatLf" xml:space="preserve"><value>LF</value></data>
+  <data name="Log_FormatCrlf" xml:space="preserve"><value>CRLF</value></data>
+  <data name="Log_FormatMixed" xml:space="preserve"><value>Mixed LF/CRLF</value></data>
+  <data name="Log_FormatNoEnding" xml:space="preserve"><value>No line ending detected</value></data>
+  <data name="Log_FormatDescription" xml:space="preserve"><value>{0} · {1}</value></data>
+  <data name="Log_FormatOverrideDescription" xml:space="preserve"><value>{0} · {1} (detected: {2})</value></data>
+  <data name="Log_PreviousText" xml:space="preserve"><value>… </value></data>
+  <data name="Log_LongLineOffset" xml:space="preserve"><value>Long line position · byte {0:N0} of {1:N0}</value></data>
 </root>

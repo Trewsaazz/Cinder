@@ -29,6 +29,10 @@ public class ScreenSnapshots
     [MemberData(nameof(Themes))]
     public void MainWindow_Indexing(AppTheme theme) => RenderMainWindow(theme, "main-window-indexing");
 
+    [Theory]
+    [MemberData(nameof(Themes))]
+    public void MainWindow_LongLine(AppTheme theme) => RenderMainWindow(theme, "main-window-long-line");
+
     private static void RenderMainWindow(AppTheme theme, string screen) => Sta.Run(() =>
     {
         using var errors = new BindingErrors();
@@ -36,6 +40,8 @@ public class ScreenSnapshots
 
         var text = string.Join('\n', Enumerable.Range(1, 200).Select(i =>
             $"2026-12-21 12:30:{i % 60:00}.000 INFO  Request {i:0000} completed successfully"));
+        if (screen == "main-window-long-line")
+            text = "2026-12-21 12:30:00.000 INFO  Long payload " + string.Concat(Enumerable.Repeat("sample-data-", 2500)) + " END\n" + text;
         var session = new FakeLogSession(text);
         if (screen == "main-window-indexing")
         {

@@ -13,18 +13,33 @@ public partial class LogViewerView : UserControl
 
     private async void OnViewportLoaded(object sender, RoutedEventArgs e) => await UpdateViewportAsync();
     private async void OnViewportChanged(object sender, SizeChangedEventArgs e) => await UpdateViewportAsync();
+    private async void OnTextScrollChanged(object sender, ScrollChangedEventArgs e)
+    {
+        if (e.ViewportHeightChange != 0)
+            await UpdateViewportAsync();
+    }
 
     private Task UpdateViewportAsync()
     {
         if (RowsHost.ActualHeight <= 0 || TryFindResource("LineHeight.Body") is not double height || height <= 0 || Model is not { } model)
             return Task.CompletedTask;
-        return model.ResizeViewportAsync((int)Math.Floor(RowsHost.ActualHeight / height));
+        var available = TextScroll?.ViewportHeight > 0 ? Math.Min(RowsHost.ActualHeight, TextScroll.ViewportHeight) : RowsHost.ActualHeight;
+        return model.ResizeViewportAsync((int)Math.Floor(available / height));
     }
 
     private async void OnScroll(object sender, ScrollEventArgs e)
     {
         if (Model is { } model)
             await model.ScrollToAsync(e.NewValue);
+    }
+
+    private async void OnSliceScroll(object sender, ScrollEventArgs e)
+    {
+        if (Model is { } model)
+        {
+            await model.ScrollLongLineAsync(e.NewValue);
+            TextScroll.ScrollToHorizontalOffset(0);
+        }
     }
 
     private async void OnMouseWheel(object sender, MouseWheelEventArgs e)

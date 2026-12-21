@@ -1,4 +1,3 @@
-using System.Text;
 using Cinder.App.Interop;
 using Cinder.App.Resources;
 
@@ -7,76 +6,84 @@ namespace Cinder.App.Features.LogViewer;
 internal interface ILogSession : IDisposable
 {
     ulong Length { get; }
+    LogFormatOptions Options { get; }
+    LogFormatInfo Format { get; }
     /// <exception cref="CoreException">The file could not be read.</exception>
     Task<string> ReadPreviewAsync(CancellationToken cancellationToken);
     /// <exception cref="CoreException">The file changed or indexing failed.</exception>
     Task<IndexProgress> IndexNextAsync(CancellationToken cancellationToken);
     /// <exception cref="CoreException">The requested line is unavailable or reading failed.</exception>
-    Task<IReadOnlyList<LogLine>> ReadLinesAsync(ulong start, int count, CancellationToken cancellationToken);
+    Task<IReadOnlyList<LogLine>> ReadLinesAsync(ulong start, int count, CancellationToken cancellationToken, ulong byteOffset = 0);
 }
 
-internal readonly record struct IndexProgress(ulong BytesScanned, ulong LineCount, bool IsComplete);
+internal readonly record struct IndexProgress(ulong BytesScanned, ulong LineCount, bool IsComplete, DetectedLineEndings DetectedEndings = DetectedLineEndings.None);
 
-internal sealed record LogLine(ulong Number, string Text, bool IsTruncated)
+internal sealed record LogLine(ulong Number, string Text, bool IsTruncated, ulong ByteLength = 0, ulong SliceOffset = 0)
 {
-    public string DisplayText => IsTruncated ? Text + Strings.Log_TruncatedLine : Text;
+    public string DisplayText => (SliceOffset > 0 && Text.Length > 0 ? Strings.Log_PreviousText : string.Empty)
+        + Text + (IsTruncated ? Strings.Log_TruncatedLine : string.Empty);
 }
 
 internal interface ILogSessionFactory
 {
     /// <exception cref="CoreException">The file could not be opened.</exception>
-    Task<ILogSession> OpenAsync(string path, CancellationToken cancellationToken);
+    Task<ILogSession> OpenAsync(string path, CancellationToken cancellationToken, LogFormatOptions options = default);
 }
 
 internal sealed class LogSessionFactory : ILogSessionFactory
 {
-    public Task<ILogSession> OpenAsync(string path, CancellationToken cancellationToken) => Task.Run<ILogSession>(() =>
+    public Task<ILogSession> OpenAsync(string path, CancellationToken cancellationToken, LogFormatOptions options = default) => Task.Run<ILogSession>(() =>
     {
-        var (handle, length) = NativeCore.Open(path);
+        var (handle, length, format) = NativeCore.Open(path, (uint)options.Encoding, (uint)options.LineMode);
         if (cancellationToken.IsCancellationRequested)
         {
             handle.Dispose();
             cancellationToken.ThrowIfCancellationRequested();
         }
-        return new LogSession(handle, length);
+        return new LogSession(handle, length, options,
+            new((LogEncoding)format.Encoding, (DetectedLineEndings)format.DetectedEndings, checked((int)format.BomBytes)));
     }, cancellationToken);
 }
 
-internal sealed class LogSession(SessionHandle handle, ulong length) : ILogSession
+internal sealed class LogSession(SessionHandle handle, ulong length, LogFormatOptions options, LogFormatInfo format) : ILogSession
 {
     internal const int PreviewBytes = 64 * 1024;
+    internal const int LineSliceBytes = 8 * 1024;
     public ulong Length => length;
+    public LogFormatOptions Options => options;
+    public LogFormatInfo Format => format;
 
     public Task<string> ReadPreviewAsync(CancellationToken cancellationToken) => Task.Run(() =>
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var buffer = new byte[(int)Math.Min(length, PreviewBytes)];
-        var count = NativeCore.Read(handle, 0, buffer);
+        var remaining = length - (ulong)format.BomBytes;
+        var buffer = new byte[(int)Math.Min(remaining, PreviewBytes)];
+        var count = NativeCore.Read(handle, (ulong)format.BomBytes, buffer);
         cancellationToken.ThrowIfCancellationRequested();
-        return Encoding.UTF8.GetString(buffer, 0, count).TrimStart('\uFEFF');
+        return LogFormat.Decode(format.Encoding, buffer.AsSpan(0, count), (ulong)count == remaining);
     }, cancellationToken);
 
     public Task<IndexProgress> IndexNextAsync(CancellationToken cancellationToken) => Task.Run(() =>
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var (bytes, lines, complete) = NativeCore.IndexNext(handle);
-        return new IndexProgress(bytes, lines, complete);
+        var (bytes, lines, complete, endings) = NativeCore.IndexNext(handle);
+        return new IndexProgress(bytes, lines, complete, (DetectedLineEndings)endings);
     }, cancellationToken);
 
-    public Task<IReadOnlyList<LogLine>> ReadLinesAsync(ulong start, int count, CancellationToken cancellationToken) => Task.Run<IReadOnlyList<LogLine>>(() =>
+    public Task<IReadOnlyList<LogLine>> ReadLinesAsync(ulong start, int count, CancellationToken cancellationToken, ulong byteOffset = 0) => Task.Run<IReadOnlyList<LogLine>>(() =>
     {
         ArgumentOutOfRangeException.ThrowIfNegative(count);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(count, 512);
         var lines = new List<LogLine>(count);
-        var buffer = new byte[8192];
+        var buffer = new byte[LineSliceBytes];
         for (var index = 0; index < count; index++)
         {
             cancellationToken.ThrowIfCancellationRequested();
             var line = checked(start + (ulong)index);
-            var (written, truncated) = NativeCore.ReadLine(handle, line, buffer);
-            var text = Encoding.UTF8.GetString(buffer, 0, written);
-            if (line == 0) text = text.TrimStart('\uFEFF');
-            lines.Add(new(checked(line + 1), text, truncated));
+            var slice = NativeCore.ReadLine(handle, line, byteOffset, buffer);
+            var truncated = slice.Offset + (ulong)slice.Written < slice.Length;
+            var text = LogFormat.Decode(format.Encoding, buffer.AsSpan(0, checked((int)slice.Written)), !truncated);
+            lines.Add(new(checked(line + 1), LogFormat.DisplayLine(text), truncated, slice.Length, slice.Offset));
         }
         return lines;
     }, cancellationToken);

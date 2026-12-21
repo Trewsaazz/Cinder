@@ -48,7 +48,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     [RelayCommand(AllowConcurrentExecutions = true)]
     private Task OpenRecentAsync(string? path) => path is null ? Task.CompletedTask : OpenPathAsync(path);
 
-    public async Task OpenPathAsync(string path)
+    public async Task OpenPathAsync(string path, LogFormatOptions options = default)
     {
         if (_disposed)
             return;
@@ -62,11 +62,11 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         try
         {
             path = Path.GetFullPath(path);
-            candidate = await _sessions.OpenAsync(path, operation.Token);
+            candidate = await _sessions.OpenAsync(path, operation.Token, options);
             var preview = await candidate.ReadPreviewAsync(operation.Token);
             operation.Token.ThrowIfCancellationRequested();
             var previous = Document;
-            opened = new(path, candidate, preview);
+            opened = new(path, candidate, preview, format => OpenPathAsync(path, format));
             Document = opened;
             candidate = null;
             previous?.Dispose();

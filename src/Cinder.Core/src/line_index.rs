@@ -1,3 +1,4 @@
+use crate::text_format::TextFormat;
 use std::io;
 
 pub const SCAN_BYTES: usize = 1024 * 1024;
@@ -10,6 +11,7 @@ pub struct IndexProgress {
     pub bytes_scanned: u64,
     pub line_count: u64,
     pub complete: u32,
+    pub detected_endings: u32,
 }
 
 impl IndexProgress {
@@ -22,14 +24,20 @@ pub struct LineIndex {
     progress: IndexProgress,
     checkpoints: Vec<(u64, u64)>,
     last_line_start: u64,
+    indexed_end: u64,
+    previous_cr: bool,
+    format: TextFormat,
 }
 
 impl LineIndex {
-    pub fn new() -> Self {
+    pub fn new(format: TextFormat) -> Self {
         Self {
             progress: IndexProgress::default(),
-            checkpoints: vec![(0, 0)],
-            last_line_start: 0,
+            checkpoints: vec![(0, format.bom_bytes as u64)],
+            last_line_start: format.bom_bytes as u64,
+            indexed_end: format.bom_bytes as u64,
+            previous_cr: false,
+            format,
         }
     }
 
@@ -38,12 +46,16 @@ impl LineIndex {
     }
 
     pub fn scan(&mut self, bytes: &[u8], length: u64) {
-        for (index, byte) in bytes.iter().enumerate() {
-            if *byte != b'\n' {
-                continue;
+        let format = self.format;
+        let start = self.progress.bytes_scanned;
+        format.visit_newlines(bytes, self.previous_cr, |end, crlf| {
+            self.progress.detected_endings |= if crlf { 2 } else { 1 };
+            if !format.accepts(crlf) {
+                return false;
             }
             self.progress.line_count += 1;
-            self.last_line_start = self.progress.bytes_scanned + index as u64 + 1;
+            self.last_line_start = start + end as u64;
+            self.indexed_end = self.last_line_start;
             let (last_line, last_offset) = *self.checkpoints.last().unwrap();
             if self.progress.line_count - last_line >= CHECKPOINT_LINES
                 || self.last_line_start - last_offset >= CHECKPOINT_BYTES
@@ -51,14 +63,21 @@ impl LineIndex {
                 self.checkpoints
                     .push((self.progress.line_count, self.last_line_start));
             }
-        }
+            false
+        });
+        self.previous_cr = format.ends_with_cr(bytes);
         self.progress.bytes_scanned += bytes.len() as u64;
         if self.progress.bytes_scanned == length {
             if self.last_line_start < length {
                 self.progress.line_count += 1;
+                self.indexed_end = length;
             }
             self.progress.complete = 1;
         }
+    }
+
+    pub fn indexed_end(&self) -> u64 {
+        self.indexed_end
     }
 
     pub fn checkpoint(&self, line: u64) -> io::Result<(u64, u64)> {
