@@ -16,16 +16,21 @@ are met (AGENTS.md).
 
 ## Phase 0: decisions and scaffolding
 
-- [ ] Product spec: what version 1 opens and does, and what it leaves out
+- [ ] Product spec: what version 1 opens and does, and what it leaves out. The product goal and
+      Windows x64 platform are already recorded in [architecture.md](architecture.md); the v1 scope
+      and measurable performance targets still need agreement.
 - [x] Stack decision recorded in [architecture.md](architecture.md): Rust core, C API, WPF on .NET 10
 - [x] Solution, app, Rust core and test projects; `dotnet build Cinder.slnx`, `eng/run-tests.ps1`
       (`cargo test` and the app tests pass; the build runs `cargo build` first)
-- [ ] CI workflow: written in `.github/workflows/build.yml`, **never run**, so not ticked
+- [x] CI workflow: [passed on the initial scaffold](https://github.com/Trewsaazz/Cinder/actions/runs/50633065970)
+      (commit `de8a6de`, 2026-12-20). Debug and Release both built, checked generated palettes and
+      passed the Rust and app test suites. Release uploaded the app artifact. Snapshot tests are run separately.
 - [x] Theming code copied from FireStudio, so the generated palettes are used by the app (data grid,
       SQL editor, docking and the custom-theme editor left out on purpose)
 - [x] Screen snapshot tooling: `eng/snapshots.ps1`, `Snapshot` harness, [snapshots.md](snapshots.md),
       one screen (the empty main window)
-- [ ] Logo, brand colour and trademark check (the window has no icon yet)
+- [ ] Logo, brand colour and trademark check. The inherited FireStudio burgundy is provisional
+      (see [theme.md](theme.md)); Cinder still has no logo or window icon.
 
 ## Phase 1: open and read a big file
 
@@ -65,7 +70,9 @@ are met (AGENTS.md).
 
 ## Phase 6: ship it
 
-- [ ] Preferences (theme, density, fonts, ligatures), English and Spanish
+- [ ] Preferences (theme, density, fonts, ligatures), English and Spanish. Palette switching through
+      `ThemeService`, compact density resources, bundled fonts and the English string resource file
+      exist; the Preferences UI, persisted settings and Spanish translation are still pending.
 - [ ] Licensing and account flow, as FireStudio's
 - [ ] Installer and Microsoft Store package, logo and store art
 - [ ] Listing on the EASystems website, release notes
