@@ -1,5 +1,6 @@
 using Cinder.App.Features.LogViewer;
 using Cinder.App.Shell;
+using Cinder.App.Features.Search;
 
 namespace Cinder.App.Tests.Features.LogViewer;
 
@@ -9,6 +10,9 @@ internal sealed class FakeLogSession(string text = "first\nsecond\n") : ILogSess
     public ulong Length => (ulong)System.Text.Encoding.UTF8.GetByteCount(text);
     public LogFormatOptions Options { get; init; }
     public LogFormatInfo Format { get; init; } = new(LogEncoding.Utf8, DetectedLineEndings.Lf, 0);
+    public Func<string, SearchOptions, CancellationToken, Task<ISearchSession>>? OpenSearch { get; set; }
+    public Task<ISearchSession> CreateSearchAsync(string query, SearchOptions options, CancellationToken cancellationToken) =>
+        OpenSearch?.Invoke(query, options, cancellationToken) ?? throw new InvalidOperationException("No fake search configured");
     public Task<string> ReadPreviewAsync(CancellationToken cancellationToken) => Task.FromResult(text);
     private string[] Lines => text.Length == 0 ? [] : (text.EndsWith('\n') ? text[..^1] : text).Split('\n');
     public Func<CancellationToken, Task<IndexProgress>>? NextIndex { get; set; }

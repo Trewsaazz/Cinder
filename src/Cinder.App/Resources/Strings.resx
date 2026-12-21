@@ -42,4 +42,23 @@
   <data name="Log_FormatOverrideDescription" xml:space="preserve"><value>{0} · {1} (detected: {2})</value></data>
   <data name="Log_PreviousText" xml:space="preserve"><value>… </value></data>
   <data name="Log_LongLineOffset" xml:space="preserve"><value>Long line position · byte {0:N0} of {1:N0}</value></data>
+  <data name="Search_ZeroLength" xml:space="preserve"><value>Zero-length match</value></data>
+  <data name="Search_ResultLocation" xml:space="preserve"><value>Line {0:N0} · byte {1:N0}</value></data>
+  <data name="Search_Find" xml:space="preserve"><value>Find</value></data>
+  <data name="Search_Query" xml:space="preserve"><value>Search pattern</value></data>
+  <data name="Search_MatchCase" xml:space="preserve"><value>Match case</value></data>
+  <data name="Search_WholeWord" xml:space="preserve"><value>Whole word</value></data>
+  <data name="Search_Regex" xml:space="preserve"><value>Regex</value></data>
+  <data name="Search_Previous" xml:space="preserve"><value>Previous</value></data>
+  <data name="Search_Next" xml:space="preserve"><value>Next</value></data>
+  <data name="Search_Close" xml:space="preserve"><value>Close find</value></data>
+  <data name="Search_Cancel" xml:space="preserve"><value>Cancel</value></data>
+  <data name="Search_Results" xml:space="preserve"><value>Search results</value></data>
+  <data name="Search_Searching" xml:space="preserve"><value>Searching… {0:N0} matches</value></data>
+  <data name="Search_Complete" xml:space="preserve"><value>{0:N0} matches</value></data>
+  <data name="Search_Cancelled" xml:space="preserve"><value>Cancelled · {0:N0} matches</value></data>
+  <data name="Search_Selected" xml:space="preserve"><value>Match {0:N0} of {1:N0}</value></data>
+  <data name="Search_NoMatches" xml:space="preserve"><value>No matches</value></data>
+  <data name="Search_EnterQuery" xml:space="preserve"><value>Enter a search pattern.</value></data>
+  <data name="Search_IndexUnavailable" xml:space="preserve"><value>The matching line is not indexed yet.</value></data>
 </root>

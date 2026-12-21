@@ -5,7 +5,8 @@
 Cinder (a viewer for very large log files) has its scaffold, a Rust file session with bounded read-only
 access and a sparse line index through the C API, and a WPF file-opening workflow with recent files,
 background indexing, a virtual line view and navigation, encoding detection and overrides, and
-horizontal long-line navigation. Phase 1 performance targets were measured and met on a 10 GiB log
+horizontal long-line navigation, and Find with incremental search results and match highlighting.
+Phase 1 performance targets were measured and met on a 10 GiB log
 (see [docs/performance.md](docs/performance.md)). The stack is Rust core + C API + WPF on .NET 10
 (decided 2026-12-20, see
 [docs/architecture.md](docs/architecture.md)). Do not describe anything as built that is not.

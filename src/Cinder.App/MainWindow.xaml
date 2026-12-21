@@ -15,6 +15,7 @@
     </Window.Resources>
     <Window.InputBindings>
         <KeyBinding Key="O" Modifiers="Control" Command="{Binding Commands[file.open]}" />
+        <KeyBinding Key="F" Modifiers="Control" Command="{Binding Commands[log.find]}" />
     </Window.InputBindings>
     <DockPanel Margin="{DynamicResource Inset.All.2}">
         <Menu DockPanel.Dock="Top" Margin="{DynamicResource Gap.Bottom.2}">

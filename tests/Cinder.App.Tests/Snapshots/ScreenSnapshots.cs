@@ -7,6 +7,7 @@ using Cinder.App.Theming;
 using Cinder.App.Shell;
 using Cinder.App.Tests.Features.LogViewer;
 using Cinder.App.Features.LogViewer;
+using Cinder.App.Features.Search;
 
 namespace Cinder.App.Tests.Snapshots;
 
@@ -33,6 +34,10 @@ public class ScreenSnapshots
     [MemberData(nameof(Themes))]
     public void MainWindow_LongLine(AppTheme theme) => RenderMainWindow(theme, "main-window-long-line");
 
+    [Theory]
+    [MemberData(nameof(Themes))]
+    public void MainWindow_Search(AppTheme theme) => RenderMainWindow(theme, "main-window-search");
+
     private static void RenderMainWindow(AppTheme theme, string screen) => Sta.Run(() =>
     {
         using var errors = new BindingErrors();
@@ -42,7 +47,14 @@ public class ScreenSnapshots
             $"2026-12-21 12:30:{i % 60:00}.000 INFO  Request {i:0000} completed successfully"));
         if (screen == "main-window-long-line")
             text = "2026-12-21 12:30:00.000 INFO  Long payload " + string.Concat(Enumerable.Repeat("sample-data-", 2500)) + " END\n" + text;
+        if (screen == "main-window-search")
+            text = "2026-12-21 12:30:00.000 ERROR Request failed: ERROR timeout\n" + text + "\n2026-12-21 12:31:00.000 ERROR Retry failed";
         var session = new FakeLogSession(text);
+        if (screen == "main-window-search")
+        {
+            var matches = new SearchMatch[] { new(0, 1, 24, 5, "ERROR"), new(1, 1, 46, 5, "ERROR"), new(2, 202, 24, 5, "ERROR") };
+            session.OpenSearch = (_, _, _) => Task.FromResult<ISearchSession>(new FakeSearchSession(matches));
+        }
         if (screen == "main-window-indexing")
         {
             var calls = 0;
@@ -55,6 +67,12 @@ public class ScreenSnapshots
         var opening = screen == "main-window" ? Task.CompletedTask : shell.OpenPathAsync(@"C:\Logs\application.log");
         if (screen != "main-window-indexing")
             opening.GetAwaiter().GetResult();
+        if (screen == "main-window-search")
+        {
+            shell.Document!.Search.Show();
+            shell.Document.Search.Query = "ERROR";
+            shell.Document.Search.FindCommand.ExecuteAsync(null).GetAwaiter().GetResult();
+        }
         var window = new MainWindow(shell) { ShowActivated = false, Left = -10000, Top = -10000 };
         try
         {

@@ -41,18 +41,22 @@ internal static class LogFormat
 
     public static string Decode(LogEncoding encoding, ReadOnlySpan<byte> bytes, bool complete)
     {
-        var decoder = encoding switch
-        {
-            LogEncoding.Utf16Le => Encoding.Unicode,
-            LogEncoding.Utf16Be => Encoding.BigEndianUnicode,
-            LogEncoding.Windows1252 => CodePagesEncodingProvider.Instance.GetEncoding(1252)!,
-            _ => Encoding.UTF8,
-        };
+        var decoder = GetEncoding(encoding);
         if (complete) return decoder.GetString(bytes);
         var characters = new char[decoder.GetMaxCharCount(bytes.Length)];
         decoder.GetDecoder().Convert(bytes, characters, flush: false, out _, out var count, out _);
         return new string(characters, 0, count);
     }
+
+    public static int CountCharacters(LogEncoding encoding, ReadOnlySpan<byte> bytes) => GetEncoding(encoding).GetCharCount(bytes);
+
+    private static Encoding GetEncoding(LogEncoding encoding) => encoding switch
+    {
+        LogEncoding.Utf16Le => Encoding.Unicode,
+        LogEncoding.Utf16Be => Encoding.BigEndianUnicode,
+        LogEncoding.Windows1252 => CodePagesEncodingProvider.Instance.GetEncoding(1252)!,
+        _ => Encoding.UTF8,
+    };
 
     // Bare CR/LF characters inside an explicitly interpreted line are displayed as control pictures
     // so they cannot create a second visual row with the same line number.

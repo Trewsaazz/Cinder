@@ -462,9 +462,12 @@ right-aligned row numbers) are the starting point. Write the real rules here bef
 
 ## 11. Search and filters
 
-Not specified yet. FireStudio's editor search panel (Ctrl+F, a floating island at the top right with
-match case, whole word and regular expression switches, previous, next and close) is the pattern to
-follow. Highlight matches with `Brush.Editor.SearchMatch`, a colour apart from the selection.
+The Find panel opens with Ctrl+F or Find and sits to the right of the log viewport in a tonal island.
+It has the search input, match case, whole word and regular expression controls, previous/next,
+progress and cancellation, and paged results with the original line number and byte position.
+Highlight matching text with `Brush.Editor.SearchMatch`; underline the selected match and show a
+caret for zero-length regex matches. Navigate the selected occurrence into the viewport. The filters
+and highlighting-rule UI are still planned.
 
 ## 12. Motion
 

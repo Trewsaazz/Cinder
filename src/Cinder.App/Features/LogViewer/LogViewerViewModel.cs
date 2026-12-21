@@ -2,6 +2,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Cinder.App.Interop;
 using Cinder.App.Resources;
+using Cinder.App.Features.Search;
 using System.Diagnostics;
 
 namespace Cinder.App.Features.LogViewer;
@@ -11,6 +12,7 @@ internal sealed partial class LogViewerViewModel : ObservableObject, IDisposable
     private readonly ILogSession _session;
     private CancellationTokenSource? _indexing;
     private CancellationTokenSource? _pageLoad;
+    private CancellationTokenSource? _highlighting;
     private ulong _loadedSliceOffset;
     private bool _disposed;
     private readonly Func<LogFormatOptions, Task>? _applyFormat;
@@ -20,12 +22,16 @@ internal sealed partial class LogViewerViewModel : ObservableObject, IDisposable
         Path = path;
         _session = session;
         _applyFormat = applyFormat;
+        Search = new SearchViewModel(session, NavigateToMatchAsync);
+        Search.MatchesChanged += (_, _) => RefreshHighlights();
         EncodingChoice = session.Options.Encoding;
         LineModeChoice = session.Options.LineMode;
         Preview = preview.Length == 0 ? Strings.Log_EmptyFile : LogFormat.DisplayPreview(preview, session.Options.LineMode);
     }
 
     public string Path { get; }
+    public SearchViewModel Search { get; }
+    public event EventHandler? SearchMatchNavigated;
     public string Name => System.IO.Path.GetFileName(Path);
     public string Size => string.Format(Strings.Log_FileSize, _session.Length);
     public IReadOnlyList<FormatChoice<LogEncoding>> EncodingChoices => LogFormat.Encodings;
@@ -61,6 +67,8 @@ internal sealed partial class LogViewerViewModel : ObservableObject, IDisposable
     [NotifyPropertyChangedFor(nameof(SliceDescription))]
     public partial IReadOnlyList<LogLine> VisibleLines { get; private set; } = [];
     [ObservableProperty]
+    public partial IReadOnlyList<HighlightedLine> DisplayRows { get; private set; } = [];
+    [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(SliceScrollPosition))]
     [NotifyPropertyChangedFor(nameof(SliceDescription))]
     public partial ulong SliceOffset { get; private set; }
@@ -92,6 +100,55 @@ internal sealed partial class LogViewerViewModel : ObservableObject, IDisposable
         ? SliceOffset : (double)SliceOffset / MaximumSliceOffset * SliceScrollMaximum;
     public string SliceDescription => string.Format(Strings.Log_LongLineOffset, SliceOffset, MaximumSliceOffset + (HasLongLines ? 1UL : 0UL));
     public int SliceSize => LogSession.LineSliceBytes;
+
+    partial void OnVisibleLinesChanged(IReadOnlyList<LogLine> value)
+    {
+        DisplayRows = value.Select(line => new HighlightedLine(line, [])).ToArray();
+        if (Search.ResultCount != 0) RefreshHighlights();
+    }
+
+    private async void RefreshHighlights()
+    {
+        _highlighting?.Cancel();
+        if (_disposed) return;
+        using var operation = new CancellationTokenSource();
+        _highlighting = operation;
+        try
+        {
+            var highlighted = await Search.HighlightAsync(VisibleLines, operation.Token);
+            operation.Token.ThrowIfCancellationRequested();
+            DisplayRows = highlighted;
+        }
+        catch (OperationCanceledException) when (operation.IsCancellationRequested) { }
+        catch (ObjectDisposedException) when (operation.IsCancellationRequested) { }
+        catch (CoreException error) { if (!operation.IsCancellationRequested) Search.ReportError(error.Message); }
+        finally { if (ReferenceEquals(_highlighting, operation)) _highlighting = null; }
+    }
+
+    private async Task NavigateToMatchAsync(SearchMatch match, CancellationToken token)
+    {
+        if (match.LineNumber > Progress.LineCount && !IsIndexing && !Progress.IsComplete)
+            _ = IndexAsync();
+        while (match.LineNumber > Progress.LineCount && IsIndexing)
+            await Task.Delay(25, token);
+        token.ThrowIfCancellationRequested();
+        if (match.LineNumber > Progress.LineCount)
+            throw new CoreException(IndexError ?? Strings.Search_IndexUnavailable);
+        var target = match.LineNumber - 1;
+        await NavigateAsync(target);
+        token.ThrowIfCancellationRequested();
+        var row = VisibleLines.FirstOrDefault(line => line.Number == match.LineNumber);
+        if (row is null) return;
+        var desired = row.ByteLength > LogSession.LineSliceBytes &&
+            match.ByteOffset + Math.Min(match.ByteLength, (ulong)LogSession.LineSliceBytes) > LogSession.LineSliceBytes ? match.ByteOffset : 0;
+        if (SliceOffset != desired)
+        {
+            SliceOffset = desired;
+            await NavigateAsync(target);
+            token.ThrowIfCancellationRequested();
+        }
+        SearchMatchNavigated?.Invoke(this, EventArgs.Empty);
+    }
 
     private bool CanApplyFormat() => !_disposed && _applyFormat is not null &&
         new LogFormatOptions(EncodingChoice, LineModeChoice) != _session.Options;
@@ -267,6 +324,8 @@ internal sealed partial class LogViewerViewModel : ObservableObject, IDisposable
     public void Dispose()
     {
         _disposed = true;
+        _highlighting?.Cancel();
+        Search.Dispose();
         _indexing?.Cancel();
         _pageLoad?.Cancel();
         _session.Dispose();

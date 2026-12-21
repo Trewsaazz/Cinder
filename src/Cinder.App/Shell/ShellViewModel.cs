@@ -19,6 +19,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasDocument))]
+    [NotifyCanExecuteChangedFor(nameof(FindCommand))]
     public partial LogViewerViewModel? Document { get; private set; }
     [ObservableProperty]
     public partial string? ErrorMessage { get; private set; }
@@ -35,7 +36,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         _dialogs = dialogs;
         _recentFilesStore = recentFilesStore;
         RecentFiles = new(recentFilesStore.Load());
-        Commands = new Dictionary<string, ICommand> { ["file.open"] = OpenFileCommand };
+        Commands = new Dictionary<string, ICommand> { ["file.open"] = OpenFileCommand, ["log.find"] = FindCommand };
     }
 
     [RelayCommand(AllowConcurrentExecutions = true)]
@@ -47,6 +48,11 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
 
     [RelayCommand(AllowConcurrentExecutions = true)]
     private Task OpenRecentAsync(string? path) => path is null ? Task.CompletedTask : OpenPathAsync(path);
+
+    private bool CanFind() => Document is not null;
+
+    [RelayCommand(CanExecute = nameof(CanFind))]
+    private void Find() => Document?.Search.Show();
 
     public async Task OpenPathAsync(string path, LogFormatOptions options = default)
     {

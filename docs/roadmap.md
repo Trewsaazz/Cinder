@@ -2,12 +2,13 @@
 
 ## Where things stand
 
-Phase 1 is complete. Cinder opens a single local log file read-only, remembers recent files,
+Phases 1 and 2 are complete. Cinder opens a single local log file read-only, remembers recent files,
 detects and overrides UTF-8, UTF-16 and Windows-1252 text and builds a line index in the background
 with progress and cancellation. The virtual view supports line numbers, scrolling, long-line portions
-and jumping to an indexed line. A 10 GiB benchmark met all four agreed performance targets.
+and jumping to an indexed line. A 10 GiB benchmark met all four agreed performance targets. Phase 2
+adds case-sensitive, whole-word and regex Find, incremental cancellable results and match highlighting.
 
-Phase 1 was approved and implemented. The remaining feature phases are draft. Tick an item only
+Phases 1 and 2 were approved and implemented. The remaining feature phases are draft. Tick an item only
 when its acceptance criteria are met (AGENTS.md).
 
 ## Done
@@ -29,7 +30,7 @@ when its acceptance criteria are met (AGENTS.md).
 - [x] Theming code copied from FireStudio, so the generated palettes are used by the app (data grid,
       SQL editor, docking and the custom-theme editor left out on purpose)
 - [x] Screen snapshot tooling: `eng/snapshots.ps1`, `Snapshot` harness, [snapshots.md](snapshots.md),
-      with welcome, open log, indexing and long-line states of the main window
+      with welcome, open log, indexing, long-line and search states of the main window
 - [ ] Logo, brand colour and trademark check. The inherited FireStudio burgundy is provisional
       (see [theme.md](theme.md)); Cinder still has no logo or window icon.
 
@@ -46,9 +47,10 @@ when its acceptance criteria are met (AGENTS.md).
 
 ## Phase 2: search
 
-- [ ] Find with match case, whole word and regular expression; next and previous
-- [ ] Search results list that fills while the search runs, cancellable, click to jump
-- [ ] Match highlighting in the view (`Brush.Editor.SearchMatch`)
+- [x] Find with match case, whole word and regular expression; next and previous. Regexes match
+      within individual lines and report an error for a source line over 32 MiB.
+- [x] Search results list that fills while the search runs, cancellable, click to jump
+- [x] Match highlighting in the view (`Brush.Editor.SearchMatch`)
 
 ## Phase 3: filters and highlighting
 
