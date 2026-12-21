@@ -1,0 +1,111 @@
+using System.Collections.ObjectModel;
+using System.IO;
+using System.Windows.Input;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using Cinder.App.Features.LogViewer;
+using Cinder.App.Interop;
+using Cinder.App.Resources;
+
+namespace Cinder.App.Shell;
+
+internal sealed partial class ShellViewModel : ObservableObject, IDisposable
+{
+    private readonly ILogSessionFactory _sessions;
+    private readonly IDialogService _dialogs;
+    private readonly IRecentFilesStore _recentFilesStore;
+    private CancellationTokenSource? _opening;
+    private bool _disposed;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasDocument))]
+    public partial LogViewerViewModel? Document { get; private set; }
+    [ObservableProperty]
+    public partial string? ErrorMessage { get; private set; }
+    [ObservableProperty]
+    public partial bool IsOpening { get; private set; }
+
+    public bool HasDocument => Document is not null;
+    public ObservableCollection<string> RecentFiles { get; }
+    public IReadOnlyDictionary<string, ICommand> Commands { get; }
+
+    public ShellViewModel(ILogSessionFactory sessions, IDialogService dialogs, IRecentFilesStore recentFilesStore)
+    {
+        _sessions = sessions;
+        _dialogs = dialogs;
+        _recentFilesStore = recentFilesStore;
+        RecentFiles = new(recentFilesStore.Load());
+        Commands = new Dictionary<string, ICommand> { ["file.open"] = OpenFileCommand };
+    }
+
+    [RelayCommand(AllowConcurrentExecutions = true)]
+    private async Task OpenFileAsync()
+    {
+        if (_dialogs.SelectLogFile() is { } path)
+            await OpenPathAsync(path);
+    }
+
+    [RelayCommand(AllowConcurrentExecutions = true)]
+    private Task OpenRecentAsync(string? path) => path is null ? Task.CompletedTask : OpenPathAsync(path);
+
+    public async Task OpenPathAsync(string path)
+    {
+        if (_disposed)
+            return;
+        _opening?.Cancel();
+        using var operation = new CancellationTokenSource();
+        _opening = operation;
+        IsOpening = true;
+        ErrorMessage = null;
+        ILogSession? candidate = null;
+        LogViewerViewModel? opened = null;
+        try
+        {
+            path = Path.GetFullPath(path);
+            candidate = await _sessions.OpenAsync(path, operation.Token);
+            var preview = await candidate.ReadPreviewAsync(operation.Token);
+            operation.Token.ThrowIfCancellationRequested();
+            var previous = Document;
+            opened = new(path, candidate, preview);
+            Document = opened;
+            candidate = null;
+            previous?.Dispose();
+            Remember(path);
+        }
+        catch (OperationCanceledException) when (operation.IsCancellationRequested) { }
+        catch (Exception ex) when (ex is CoreException or ArgumentException or NotSupportedException or IOException)
+        {
+            if (!operation.IsCancellationRequested)
+                ErrorMessage = string.Format(Strings.Log_OpenError, path, ex.Message);
+        }
+        finally
+        {
+            candidate?.Dispose();
+            if (ReferenceEquals(_opening, operation))
+            {
+                _opening = null;
+                IsOpening = false;
+            }
+        }
+        if (opened is not null)
+            await opened.IndexAsync();
+    }
+
+    private void Remember(string path)
+    {
+        var existing = RecentFiles.FirstOrDefault(item => StringComparer.OrdinalIgnoreCase.Equals(item, path));
+        if (existing is not null)
+            RecentFiles.Remove(existing);
+        RecentFiles.Insert(0, path);
+        while (RecentFiles.Count > RecentFilesStore.Limit)
+            RecentFiles.RemoveAt(RecentFiles.Count - 1);
+        _recentFilesStore.Save(RecentFiles.ToArray());
+    }
+
+    public void Dispose()
+    {
+        _disposed = true;
+        _opening?.Cancel();
+        Document?.Dispose();
+    }
+}

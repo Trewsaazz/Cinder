@@ -8,3 +8,6 @@ publish.workspace = true
 name = "cinder_core"
 # cdylib: the DLL the app loads. rlib: so `cargo test` can link the tests.
 crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+memmap2 = "0.9.12"

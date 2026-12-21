@@ -4,6 +4,9 @@ using System.Windows.Threading;
 using Cinder.App.Tests.Support;
 using Cinder.App.Tests.Theming;
 using Cinder.App.Theming;
+using Cinder.App.Shell;
+using Cinder.App.Tests.Features.LogViewer;
+using Cinder.App.Features.LogViewer;
 
 namespace Cinder.App.Tests.Snapshots;
 
@@ -16,19 +19,44 @@ public class ScreenSnapshots
 
     [Theory]
     [MemberData(nameof(Themes))]
-    public void MainWindow_Empty(AppTheme theme) => Sta.Run(() =>
+    public void MainWindow_Empty(AppTheme theme) => RenderMainWindow(theme, "main-window");
+
+    [Theory]
+    [MemberData(nameof(Themes))]
+    public void MainWindow_OpenLog(AppTheme theme) => RenderMainWindow(theme, "main-window-open-log");
+
+    [Theory]
+    [MemberData(nameof(Themes))]
+    public void MainWindow_Indexing(AppTheme theme) => RenderMainWindow(theme, "main-window-indexing");
+
+    private static void RenderMainWindow(AppTheme theme, string screen) => Sta.Run(() =>
     {
         using var errors = new BindingErrors();
         using var motion = MotionSettings.Current.OverrideForTest(false);
 
-        var window = new MainWindow { ShowActivated = false, Left = -10000, Top = -10000 };
+        var text = string.Join('\n', Enumerable.Range(1, 200).Select(i =>
+            $"2026-12-21 12:30:{i % 60:00}.000 INFO  Request {i:0000} completed successfully"));
+        var session = new FakeLogSession(text);
+        if (screen == "main-window-indexing")
+        {
+            var calls = 0;
+            session.NextIndex = token => ++calls == 1
+                ? Task.FromResult(new IndexProgress(session.Length / 2, 100, false))
+                : WaitForCancellation(token);
+        }
+        var factory = new FakeLogSessionFactory { Open = (_, _) => Task.FromResult<ILogSession>(session) };
+        var shell = new ShellViewModel(factory, new FakeDialogService(), new FakeRecentFilesStore());
+        var opening = screen == "main-window" ? Task.CompletedTask : shell.OpenPathAsync(@"C:\Logs\application.log");
+        if (screen != "main-window-indexing")
+            opening.GetAwaiter().GetResult();
+        var window = new MainWindow(shell) { ShowActivated = false, Left = -10000, Top = -10000 };
         try
         {
             ThemeHost.Apply(window.Resources, theme);
             window.Show();
             Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.Render);
 
-            var file = Snapshot.RenderWindow(window, theme, "main-window");
+            var file = Snapshot.RenderWindow(window, theme, screen);
 
             Assert.True(File.Exists(file));
             Assert.Empty(errors.Messages);
@@ -39,4 +67,10 @@ public class ScreenSnapshots
             Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.Background);
         }
     });
+
+    private static async Task<IndexProgress> WaitForCancellation(CancellationToken cancellationToken)
+    {
+        await Task.Delay(Timeout.Infinite, cancellationToken);
+        throw new InvalidOperationException();
+    }
 }

@@ -2,12 +2,12 @@
 
 ## Where things stand
 
-Scaffold only. The Rust core, the WPF shell with FireStudio's theming, the tests and the snapshot tooling build
-and pass; the app opens an empty themed window. There is no file-reading code yet.
+The scaffold is complete. Cinder can open a single local log file read-only, remember recent files,
+show UTF-8 text immediately and build a line index in the background with progress and cancellation.
+The virtual line view supports line numbers, scrolling and jumping to an indexed line.
 
-**The feature phases below are a draft, not agreed.** I wrote them from what a viewer for very large
-log files needs. Cut, reorder or add before building. Tick an item only when its acceptance criteria
-are met (AGENTS.md).
+The first three Phase 1 features were approved and implemented. The remaining feature phases are
+draft. Tick an item only when its acceptance criteria are met (AGENTS.md).
 
 ## Done
 
@@ -28,16 +28,16 @@ are met (AGENTS.md).
 - [x] Theming code copied from FireStudio, so the generated palettes are used by the app (data grid,
       SQL editor, docking and the custom-theme editor left out on purpose)
 - [x] Screen snapshot tooling: `eng/snapshots.ps1`, `Snapshot` harness, [snapshots.md](snapshots.md),
-      one screen (the empty main window)
+      with welcome, open log and indexing states of the main window
 - [ ] Logo, brand colour and trademark check. The inherited FireStudio burgundy is provisional
       (see [theme.md](theme.md)); Cinder still has no logo or window icon.
 
 ## Phase 1: open and read a big file
 
-- [ ] Open a file by dialog, drag and drop or command line; recent files list
-- [ ] Memory-mapped access and a background line index; the first screen shows before indexing ends,
+- [x] Open a file by dialog, drag and drop or command line; recent files list
+- [x] Memory-mapped access and a background line index; the first screen shows before indexing ends,
       with progress and Cancel
-- [ ] Virtual line list with smooth scrolling, line numbers, jump to line, scroll bar that is accurate
+- [x] Virtual line list with smooth scrolling, line numbers, jump to line, scroll bar that is accurate
       once indexed
 - [ ] Encodings (UTF-8, UTF-16, Windows-1252) and line endings (LF, CRLF), detected and overridable
 - [ ] Files over 4 GB, and lines longer than the screen (horizontal scroll or wrap)
