@@ -166,6 +166,34 @@ public class ViewInteractionTests
         finally { window.Close(); }
     });
 
+    [Fact]
+    public void ClickingGutterSelectsOriginalLineForAnnotation() => Sta.Run(() =>
+    {
+        var shell = new ShellViewModel(new FakeLogSessionFactory(), new FakeDialogService(), new FakeRecentFilesStore());
+        using var errors = new BindingErrors();
+        var window = new MainWindow(shell) { ShowActivated = false, Left = -10000, Top = -10000 };
+        try
+        {
+            ThemeHost.Apply(window.Resources, AppTheme.Forge);
+            window.Show();
+            window.OpenPathAsync("marks.log").GetAwaiter().GetResult();
+            window.UpdateLayout();
+            var view = FindView(window) ?? throw new InvalidOperationException("Log view was not created");
+            var gutter = Assert.IsType<ItemsControl>(view.FindName("GutterRows"));
+            var container = gutter.ItemContainerGenerator.ContainerFromIndex(1);
+            var text = FindText(container!) ?? throw new InvalidOperationException("Gutter row not realised");
+            var grid = Assert.IsType<Grid>(VisualTreeHelper.GetParent(text));
+            grid.RaiseEvent(new MouseButtonEventArgs(Mouse.PrimaryDevice, 0, MouseButton.Left) { RoutedEvent = UIElement.MouseLeftButtonDownEvent });
+            var document = shell.Document!;
+            Assert.True(document.Annotations.IsVisible);
+            Assert.Equal(2UL, document.Annotations.SelectedLine);
+            document.Annotations.ToggleBookmarkCommand.Execute(null);
+            Assert.True(document.DisplayRows[1].Annotation!.Bookmarked);
+            Assert.Empty(errors.Messages);
+        }
+        finally { window.Close(); }
+    });
+
     private static TextBlock? FindText(DependencyObject parent)
     {
         if (parent is TextBlock block) return block;

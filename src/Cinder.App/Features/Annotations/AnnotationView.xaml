@@ -1,0 +1,50 @@
+<UserControl x:Class="Cinder.App.Features.Annotations.AnnotationView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:res="clr-namespace:Cinder.App.Resources">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel>
+            <TextBlock Text="{x:Static res:Strings.Annotation_Rules}" Style="{DynamicResource Text.Subtitle}" Margin="{DynamicResource Gap.Bottom.2}" />
+            <TextBlock Text="{x:Static res:Strings.Annotation_Pattern}" Style="{DynamicResource Text.Caption}" />
+            <TextBox Text="{Binding Pattern, UpdateSourceTrigger=PropertyChanged}" MaxLength="1024" AutomationProperties.Name="{x:Static res:Strings.Annotation_Pattern}" Margin="{DynamicResource Gap.Bottom.2}" />
+            <StackPanel Orientation="Horizontal" Margin="{DynamicResource Gap.Bottom.2}">
+                <CheckBox Content="{x:Static res:Strings.Search_Regex}" IsChecked="{Binding UseRegex}" Margin="{DynamicResource Gap.Right.3}" />
+                <CheckBox Content="{x:Static res:Strings.Search_MatchCase}" IsChecked="{Binding MatchCase}" />
+            </StackPanel>
+            <DockPanel Margin="{DynamicResource Gap.Bottom.2}">
+                <Button DockPanel.Dock="Right" Content="{x:Static res:Strings.Annotation_Add}" Command="{Binding AddRuleCommand}" Style="{DynamicResource Button.Secondary}" Margin="{DynamicResource Gap.Left.2}" />
+                <ComboBox ItemsSource="{Binding Colours}" SelectedItem="{Binding Colour}" AutomationProperties.Name="{x:Static res:Strings.Annotation_Colour}" />
+            </DockPanel>
+            <ListBox ItemsSource="{Binding Rules}" SelectedItem="{Binding SelectedRule}" Height="60" AutomationProperties.Name="{x:Static res:Strings.Annotation_Rules}">
+                <ListBox.ItemTemplate>
+                    <DataTemplate>
+                        <DockPanel>
+                            <TextBlock DockPanel.Dock="Right" Text="{Binding Colour}" Style="{DynamicResource Text.Muted}" Margin="{DynamicResource Gap.Left.2}" />
+                            <TextBlock Text="{Binding Pattern}" TextTrimming="CharacterEllipsis" />
+                        </DockPanel>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+            <Button Content="{x:Static res:Strings.Annotation_Remove}" Command="{Binding RemoveRuleCommand}" Style="{DynamicResource Button.Secondary}" HorizontalAlignment="Right" Margin="{DynamicResource Gap.Top.2}" />
+            <TextBlock Text="{x:Static res:Strings.Annotation_Marks}" Style="{DynamicResource Text.Subtitle}" Margin="{DynamicResource Gap.Top.3}" />
+            <TextBlock Text="{Binding SelectionDescription}" Style="{DynamicResource Text.Caption}" TextWrapping="Wrap" Margin="{DynamicResource Gap.Bottom.2}" />
+            <StackPanel IsEnabled="{Binding HasSelection}">
+                <Button Content="{Binding BookmarkAction}" Command="{Binding ToggleBookmarkCommand}" Style="{DynamicResource Button.Secondary}" Margin="{DynamicResource Gap.Bottom.2}" />
+                <TextBlock Text="{x:Static res:Strings.Annotation_Note}" Style="{DynamicResource Text.Caption}" />
+                <TextBox Text="{Binding Note, UpdateSourceTrigger=PropertyChanged}" MaxLength="4096" AcceptsReturn="True" TextWrapping="Wrap" Height="54" VerticalScrollBarVisibility="Auto" AutomationProperties.Name="{x:Static res:Strings.Annotation_Note}" />
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="{DynamicResource Gap.Top.2}">
+                    <Button Content="{x:Static res:Strings.Annotation_ClearNote}" Command="{Binding ClearNoteCommand}" Style="{DynamicResource Button.Secondary}" Margin="{DynamicResource Gap.Right.2}" />
+                    <Button Content="{x:Static res:Strings.Annotation_SaveNote}" Command="{Binding SaveNoteCommand}" Style="{DynamicResource Button.Secondary}" />
+                </StackPanel>
+            </StackPanel>
+            <ListBox ItemsSource="{Binding Lines}" Height="90" Margin="{DynamicResource Gap.Top.2}" AutomationProperties.Name="{x:Static res:Strings.Annotation_Marks}">
+                <ListBox.ItemTemplate>
+                    <DataTemplate>
+                        <Button Content="{Binding Description}" ToolTip="{Binding Note}" Command="{Binding DataContext.NavigateCommand, RelativeSource={RelativeSource AncestorType=ListBox}}" CommandParameter="{Binding}" Style="{DynamicResource Button.Secondary}" />
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+            <TextBlock Text="{Binding Error}" Style="{DynamicResource Text.Error}" TextWrapping="Wrap" />
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

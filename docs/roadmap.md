@@ -7,9 +7,11 @@ detects and overrides UTF-8, UTF-16 and Windows-1252 text and builds a line inde
 with progress and cancellation. The virtual view supports line numbers, scrolling, long-line portions
 and jumping to an indexed line. A 10 GiB benchmark met all four agreed performance targets. Phase 2
 adds case-sensitive, whole-word and regex Find, incremental cancellable results and match highlighting.
+Phase 3 now provides include/exclude filters, labeled log levels, user highlight rules and persistent
+bookmarks and notes. Timestamp navigation and the timeline remain pending.
 
-Phases 1 and 2 were approved and implemented. The remaining feature phases are draft. Tick an item only
-when its acceptance criteria are met (AGENTS.md).
+Phases 1 and 2 and the first three Phase 3 items were approved and implemented. The remaining items
+are draft. Tick an item only when its acceptance criteria are met (AGENTS.md).
 
 ## Done
 
@@ -30,7 +32,7 @@ when its acceptance criteria are met (AGENTS.md).
 - [x] Theming code copied from FireStudio, so the generated palettes are used by the app (data grid,
       SQL editor, docking and the custom-theme editor left out on purpose)
 - [x] Screen snapshot tooling: `eng/snapshots.ps1`, `Snapshot` harness, [snapshots.md](snapshots.md),
-      with welcome, open log, indexing, long-line and search states of the main window
+      with welcome, open log, indexing, long-line, search, filter and annotation states of the main window
 - [ ] Logo, brand colour and trademark check. The inherited FireStudio burgundy is provisional
       (see [theme.md](theme.md)); Cinder still has no logo or window icon.
 
@@ -54,9 +56,9 @@ when its acceptance criteria are met (AGENTS.md).
 
 ## Phase 3: filters and highlighting
 
-- [ ] Filter to lines that include or exclude text or a pattern, with the original line numbers kept
-- [ ] Log level detection and colouring, never by colour alone
-- [ ] Custom highlight rules; bookmarks and notes on lines
+- [x] Filter to lines that include or exclude text or a pattern, with the original line numbers kept
+- [x] Log level detection and colouring, never by colour alone
+- [x] Custom highlight rules; bookmarks and notes on lines
 - [ ] Timestamp detection, jump to time, and a timeline of lines per interval
 
 ## Phase 4: live logs

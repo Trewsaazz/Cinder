@@ -121,6 +121,15 @@ public partial class LogViewerView : UserControl
 
     private void OnRowsClicked(object sender, MouseButtonEventArgs e) => RowsHost.Focus();
 
+    private void OnGutterClicked(object sender, MouseButtonEventArgs e)
+    {
+        if (sender is FrameworkElement { DataContext: HighlightedLine row } && Model is { } model)
+        {
+            model.Annotations.SelectLine(row.Line.Number);
+            if (!model.Annotations.IsVisible) model.Annotations.ShowCommand.Execute(null);
+        }
+    }
+
     private async void OnViewportKeyDown(object sender, KeyEventArgs e)
     {
         if (Model is not { } model) return;

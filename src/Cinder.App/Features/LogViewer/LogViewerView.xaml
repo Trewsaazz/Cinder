@@ -2,7 +2,9 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:res="clr-namespace:Cinder.App.Resources"
-             xmlns:search="clr-namespace:Cinder.App.Features.Search">
+             xmlns:search="clr-namespace:Cinder.App.Features.Search"
+             xmlns:filter="clr-namespace:Cinder.App.Features.Filters"
+             xmlns:marks="clr-namespace:Cinder.App.Features.Annotations">
     <UserControl.Resources>
         <BooleanToVisibilityConverter x:Key="IndexVisibility" />
     </UserControl.Resources>
@@ -10,6 +12,8 @@
         <DockPanel DockPanel.Dock="Top" Margin="{DynamicResource Gap.Bottom.3}">
             <StackPanel DockPanel.Dock="Right" Margin="{DynamicResource Gap.Left.3}">
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                    <Button Content="{x:Static res:Strings.Annotation_Title}" Command="{Binding Annotations.ShowCommand}" Style="{DynamicResource Button.Secondary}" Margin="{DynamicResource Gap.Right.3}" />
+                    <Button Content="{Binding Filter.ButtonLabel}" Command="{Binding Filter.ShowCommand}" Style="{DynamicResource Button.Secondary}" Margin="{DynamicResource Gap.Right.3}" />
                     <Button Content="{x:Static res:Strings.Search_Find}" Command="{Binding Search.ShowCommand}" Style="{DynamicResource Button.Secondary}"
                             Margin="{DynamicResource Gap.Right.3}" />
                     <TextBlock Text="{x:Static res:Strings.Log_GoToLine}" VerticalAlignment="Center"
@@ -40,6 +44,7 @@
             <Button Content="{x:Static res:Strings.Log_FormatApply}" Command="{Binding ApplyFormatCommand}"
                     Style="{DynamicResource Button.Secondary}" Margin="{DynamicResource Gap.Left.2}" />
         </StackPanel>
+        <filter:FilterView DockPanel.Dock="Top" DataContext="{Binding Filter}" Visibility="{Binding IsVisible, Converter={StaticResource IndexVisibility}}" Margin="{DynamicResource Gap.Bottom.3}" />
         <StackPanel DockPanel.Dock="Bottom" Margin="{DynamicResource Gap.Top.2}">
             <TextBlock Text="{Binding IndexError}" Style="{DynamicResource Text.Error}" TextWrapping="Wrap" />
             <StackPanel Visibility="{Binding HasLongLines, Converter={StaticResource IndexVisibility}}"
@@ -61,6 +66,8 @@
                 <ProgressBar Value="{Binding ProgressPercent, Mode=OneWay}" Maximum="100" VerticalAlignment="Center" />
             </DockPanel>
         </StackPanel>
+        <marks:AnnotationView DockPanel.Dock="Right" Width="290" Margin="{DynamicResource Gap.Left.3}" DataContext="{Binding Annotations}"
+                              Visibility="{Binding IsVisible, Converter={StaticResource IndexVisibility}}" />
         <search:SearchView x:Name="FindPanel" DockPanel.Dock="Right" Width="320" Margin="{DynamicResource Gap.Left.3}"
                            DataContext="{Binding Search}" Visibility="{Binding IsVisible, Converter={StaticResource IndexVisibility}}" />
         <Grid>
@@ -88,15 +95,37 @@
                       Loaded="OnViewportLoaded" PreviewMouseWheel="OnMouseWheel" PreviewKeyDown="OnViewportKeyDown"
                       PreviewMouseLeftButtonDown="OnRowsClicked" Background="{DynamicResource Brush.Surface.Panel}">
                     <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="92" />
+                        <ColumnDefinition Width="202" />
                         <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
-                    <ItemsControl ItemsSource="{Binding VisibleLines}" Focusable="False" ClipToBounds="True">
+                    <ItemsControl x:Name="GutterRows" ItemsSource="{Binding DisplayRows}" Focusable="False" ClipToBounds="True">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
-                                <TextBlock Height="{DynamicResource LineHeight.Body}" Text="{Binding Number}" TextAlignment="Right"
-                                           Foreground="{DynamicResource Brush.Text.Muted}" FontFamily="{DynamicResource Font.Code}"
-                                           FontSize="{DynamicResource FontSize.Code}" />
+                                <Grid Height="{DynamicResource LineHeight.Body}" MouseLeftButtonDown="OnGutterClicked" ToolTip="{x:Static res:Strings.Annotation_SelectLine}" Background="{DynamicResource Brush.Surface.Panel}">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="92" />
+                                        <ColumnDefinition Width="66" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="{Binding Line.Number}" TextAlignment="Right" Foreground="{DynamicResource Brush.Text.Muted}"
+                                               FontFamily="{DynamicResource Font.Code}" FontSize="{DynamicResource FontSize.Code}" />
+                                    <TextBlock Grid.Column="1" Text="{Binding Line.LevelLabel}" Margin="{DynamicResource Gap.Left.3}"
+                                               FontFamily="{DynamicResource Font.Code}" FontSize="{DynamicResource FontSize.Code}">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock">
+                                                <Setter Property="Foreground" Value="{DynamicResource Brush.Status.Neutral}" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding Line.Level}" Value="Info"><Setter Property="Foreground" Value="{DynamicResource Brush.Status.Info}" /></DataTrigger>
+                                                    <DataTrigger Binding="{Binding Line.Level}" Value="Warning"><Setter Property="Foreground" Value="{DynamicResource Brush.Status.Warning}" /></DataTrigger>
+                                                    <DataTrigger Binding="{Binding Line.Level}" Value="Error"><Setter Property="Foreground" Value="{DynamicResource Brush.Status.Error}" /></DataTrigger>
+                                                    <DataTrigger Binding="{Binding Line.Level}" Value="Fatal"><Setter Property="Foreground" Value="{DynamicResource Brush.Status.Error}" /></DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                    <TextBlock Grid.Column="2" Text="{Binding Marks}" ToolTip="{Binding MarkDetails}" Foreground="{DynamicResource Brush.Status.Info}"
+                                               FontFamily="{DynamicResource Font.Code}" FontSize="{DynamicResource FontSize.Code}" />
+                                </Grid>
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>

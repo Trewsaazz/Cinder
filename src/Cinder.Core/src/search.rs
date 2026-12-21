@@ -102,6 +102,18 @@ impl MatchStore {
         }
         Ok(count)
     }
+    fn lower_bound(&mut self, line: u64) -> io::Result<u64> {
+        let (mut low, mut high) = (0, self.count);
+        while low < high {
+            let middle = low + (high - low) / 2;
+            if self.get(middle)?.line < line {
+                low = middle + 1;
+            } else {
+                high = middle;
+            }
+        }
+        Ok(low)
+    }
     fn line_matches(
         &mut self,
         line: u64,
@@ -156,6 +168,8 @@ pub struct SearchCursor {
 struct SearchState {
     regex: Regex,
     is_regex: bool,
+    filter: u32,
+    line_matched: bool,
     overlap: usize,
     format: TextFormat,
     offset: u64,
@@ -171,7 +185,7 @@ struct SearchState {
 
 impl SearchCursor {
     pub fn new(session: &FileSession, query: &str, flags: u32) -> io::Result<Self> {
-        if query.is_empty() || flags & !7 != 0 {
+        if query.is_empty() || flags & !31 != 0 || flags & 24 == 24 {
             return Err(io::Error::new(
                 io::ErrorKind::InvalidInput,
                 "Enter a valid search pattern",
@@ -201,6 +215,8 @@ impl SearchCursor {
             state: Mutex::new(SearchState {
                 regex,
                 is_regex,
+                filter: flags & 24,
+                line_matched: false,
                 overlap,
                 format,
                 offset: start,
@@ -248,6 +264,9 @@ impl SearchCursor {
     pub fn page(&self, start: u64, destination: &mut [SearchMatch]) -> io::Result<usize> {
         self.state()?.store.page(start, destination)
     }
+    pub fn lower_bound(&self, line: u64) -> io::Result<u64> {
+        self.state()?.store.lower_bound(line)
+    }
     pub fn line_matches(
         &self,
         line: u64,
@@ -292,7 +311,7 @@ impl SearchState {
             self.pending.extend_from_slice(&bytes[segment..end]);
             self.pending
                 .truncate(self.pending.len() - format.delimiter_bytes(crlf));
-            outcome = self.search_window(true, cancelled);
+            outcome = self.finish_line(cancelled);
             if outcome.is_err() || cancelled.load(Ordering::Relaxed) {
                 return true;
             }
@@ -312,7 +331,7 @@ impl SearchState {
         self.previous_cr = format.ends_with_cr(bytes);
         if self.offset == session.length() {
             if self.line_start < self.offset {
-                self.search_window(true, cancelled)?;
+                self.finish_line(cancelled)?;
             }
             self.complete = !cancelled.load(Ordering::Relaxed);
         } else if self.is_regex {
@@ -322,6 +341,18 @@ impl SearchState {
         } else if self.pending.len() >= CHUNK_BYTES.saturating_add(self.overlap) {
             self.search_window(false, cancelled)?;
         }
+        Ok(())
+    }
+
+    fn finish_line(&mut self, cancelled: &AtomicBool) -> io::Result<()> {
+        self.search_window(true, cancelled)?;
+        if !cancelled.load(Ordering::Relaxed)
+            && self.filter != 0
+            && self.line_matched == (self.filter == 8)
+        {
+            self.store.append(self.line, self.line_start, 0, 0)?;
+        }
+        self.line_matched = false;
         Ok(())
     }
 
@@ -336,6 +367,13 @@ impl SearchState {
         if self.is_regex && self.pending.len() > REGEX_LINE_LIMIT {
             return Err(self.line_limit_error());
         }
+        if self.filter != 0 && self.line_matched {
+            if !final_window && self.pending.len() > 4 {
+                self.pending.drain(..self.pending.len() - 4);
+            }
+            // Retain delimiter bytes across chunk boundaries, even after a match.
+            return Ok(());
+        }
         let decoded = Decoded::new(&self.pending, self.format.encoding, final_window);
         if self.is_regex {
             for matched in self.regex.find_iter(&decoded.text) {
@@ -344,6 +382,10 @@ impl SearchState {
                 }
                 let start = decoded.raw_at(matched.start()) as u64;
                 let end = decoded.raw_at(matched.end()) as u64;
+                if self.filter != 0 {
+                    self.line_matched = true;
+                    break;
+                }
                 self.store
                     .append(self.line, self.line_start, start, end - start)?;
             }
@@ -367,6 +409,10 @@ impl SearchState {
                 break;
             }
             let end = decoded.raw_at(matched.end());
+            if self.filter != 0 {
+                self.line_matched = true;
+                break;
+            }
             self.store.append(
                 self.line,
                 self.line_start,
@@ -407,6 +453,37 @@ mod tests {
         let mut results = vec![SearchMatch::default(); count as usize];
         assert_eq!(search.page(0, &mut results).unwrap(), count as usize);
         results
+    }
+
+    #[test]
+    fn filter_records_each_completed_line_once_and_supports_complements() {
+        let (_directory, session) = file(b"error error\n\nINFO\nERROR\nlast");
+        let included = matches(&session, "error", 8);
+        assert_eq!(included.iter().map(|m| m.line).collect::<Vec<_>>(), [0, 3]);
+        let excluded = matches(&session, "error", 16);
+        assert_eq!(
+            excluded.iter().map(|m| m.line).collect::<Vec<_>>(),
+            [1, 2, 4]
+        );
+        let cursor = SearchCursor::new(&session, "^$", 4 | 8).unwrap();
+        cursor.step(&session).unwrap();
+        assert_eq!(cursor.lower_bound(1).unwrap(), 0);
+        assert_eq!(cursor.lower_bound(2).unwrap(), 1);
+        assert!(SearchCursor::new(&session, "error", 24).is_err());
+    }
+
+    #[test]
+    fn filter_does_not_publish_unfinished_long_lines() {
+        let mut bytes = b"error ".to_vec();
+        bytes.extend(std::iter::repeat_n(b'x', 3 * CHUNK_BYTES));
+        bytes.extend_from_slice(b"\r\nother\n");
+        let (_directory, session) = file(&bytes);
+        let cursor = SearchCursor::new(&session, "error", 8).unwrap();
+        assert_eq!(cursor.step(&session).unwrap().match_count, 0);
+        assert_eq!(cursor.step(&session).unwrap().match_count, 0);
+        while cursor.step(&session).unwrap().complete == 0 {}
+        assert_eq!(cursor.progress().unwrap().match_count, 1);
+        assert_eq!(matches(&session, "error", 16)[0].line, 1);
     }
 
     #[test]

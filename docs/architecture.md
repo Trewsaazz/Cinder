@@ -7,7 +7,8 @@ UTF-8, UTF-16 LE/BE, Windows-1252 and LF/CRLF are detected and can be overridden
 The viewer horizontally scrolls long lines and retrieves bounded portions of exceptionally long
 lines. Large-file navigation and all four Phase 1 performance targets were verified on a 10 GiB log.
 Phase 2 provides Find, incremental cancellable search results, next/previous navigation and in-view
-match highlighting.
+match highlighting. Phase 3 includes include/exclude text or regex filters, labeled log levels,
+custom highlight rules and per-file bookmarks and notes.
 
 ## Decided
 
@@ -38,7 +39,9 @@ match highlighting.
    original byte offsets. Literal search uses overlaps to inspect lines of arbitrary length;
    regex search uses Rust's line-oriented regex engine with a 32 MiB source-line limit. It reports
    an error at longer regex lines and preserves prior matches. Ordered match positions are stored
-   in a temporary Rust-owned result file and paged by ordinal or visible line range.
+   in a temporary Rust-owned result file and paged by ordinal or visible line range. Filter modes
+   reuse the same scanner and result store, recording one result per completed included line
+   (32 bytes per record). A lower-bound lookup maps original line numbers to result ordinals.
 2. **Interop** (`src/Cinder.App/Interop/NativeCore.cs`). One `[LibraryImport]` method per export. No
    logic: convert, call, convert back.
 3. **App** (`src/Cinder.App`, WPF on .NET 10). `ShellViewModel` owns the current log document and
@@ -53,6 +56,18 @@ match highlighting.
    The viewer resumes indexing when needed to navigate to a matching line, loads the appropriate
    long-line portion and highlights the intersecting ranges in visible rows. Closing or changing
    a search releases its temporary result store and clears marks; cancelling retains partial results.
+   `Features/Filters` runs a separate cancellable search cursor in include or exclude mode. The virtual
+   viewport displays only filtered lines already indexed, pages by filtered ordinal and keeps the
+   original line numbers. Clearing restores the full viewport; navigation outside the available
+   filtered results reports an inline message.
+   `LogLevelDetector` recognises conventional delimited level tokens in the first 256 decoded
+   characters, with labels and semantic theme colours; noninitial slices read a bounded prefix.
+   `Features/Annotations` manages up to 32 ordered highlight rules and original-line bookmarks and
+   notes. The first matching rule colours the displayed decoded portion using a theme foreground.
+   Regex rules use the .NET nonbacktracking engine with a timeout. Search spans retain their own
+   highlights. Rules and annotations persist as per-file JSON under local app data using a hash of
+   the canonical case-insensitive path. Annotations are tied to original line numbers; relocation
+   after file changes is not implemented.
    `RecentFilesStore` persists successful opens under local app data. Async session methods run
    bounded native operations off the UI thread, and the managed safe handle releases the Rust session.
 
@@ -68,11 +83,12 @@ Rules for every export (also in the header comment of `src/Cinder.Core/src/lib.r
   `cinder_*_free` function. The app never frees Rust memory, and Rust never frees .NET memory.
 - **Strings are UTF-8 pointer plus length**, never NUL-terminated.
 - **Versioning:** `ABI_VERSION` in `lib.rs` and `NativeCore.ExpectedAbiVersion` change together on any
-  change the app must know about. `App.OnStartup` refuses to start on a mismatch. Version 6 supports
+  change the app must know about. `App.OnStartup` refuses to start on a mismatch. Version 7 supports
   session open/free with format selection and metadata, bounded reads, incremental indexing, indexed
   line slices, and search handles with incremental steps, progress, result pages, visible match
   ranges and cancellation. The app passes the originating file session to each search step and
-  releases the search handle when its results are obsolete.
+  releases the search handle when its results are obsolete. Include/exclude flags and the line
+  lower-bound export support filtered line paging and original-line lookup.
 - **Errors** are returned as codes. `cinder_last_error` copies the UTF-8 error message into a caller-owned
   buffer on the same thread, before the next operation. `NativeCore` turns a failed status into
   `CoreException` on the managed side.
@@ -114,3 +130,7 @@ following, and the Preferences-driven appearance settings.
 - Search tests cover case, word boundaries, regex including zero-length matches and invalid syntax,
   byte offsets for multiple encodings, literal window boundaries, the explicit regex-line limit,
   incremental/cancelled results and paging, match navigation, stale-query handling and highlights.
+
+- Filter, level and annotation tests cover include/exclude modes, original-number navigation,
+  partial results, encoded long-line levels, custom rules, and persistence. Main window snapshots
+  include filter and annotation states.

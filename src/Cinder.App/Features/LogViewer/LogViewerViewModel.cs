@@ -3,6 +3,8 @@ using CommunityToolkit.Mvvm.Input;
 using Cinder.App.Interop;
 using Cinder.App.Resources;
 using Cinder.App.Features.Search;
+using Cinder.App.Features.Filters;
+using Cinder.App.Features.Annotations;
 using System.Diagnostics;
 
 namespace Cinder.App.Features.LogViewer;
@@ -17,12 +19,14 @@ internal sealed partial class LogViewerViewModel : ObservableObject, IDisposable
     private bool _disposed;
     private readonly Func<LogFormatOptions, Task>? _applyFormat;
 
-    public LogViewerViewModel(string path, ILogSession session, string preview, Func<LogFormatOptions, Task>? applyFormat = null)
+    public LogViewerViewModel(string path, ILogSession session, string preview, Func<LogFormatOptions, Task>? applyFormat = null, AnnotationStore? annotationStore = null)
     {
         Path = path;
         _session = session;
         _applyFormat = applyFormat;
+        Filter = new FilterViewModel(session, () => Progress.LineCount, RefreshFilterAsync, () => { if (!Progress.IsComplete && !IsIndexing) _ = IndexAsync(); });
         Search = new SearchViewModel(session, NavigateToMatchAsync);
+        Annotations = new AnnotationViewModel(path, annotationStore, NavigateOriginalAsync, RefreshAnnotations);
         Search.MatchesChanged += (_, _) => RefreshHighlights();
         EncodingChoice = session.Options.Encoding;
         LineModeChoice = session.Options.LineMode;
@@ -31,6 +35,8 @@ internal sealed partial class LogViewerViewModel : ObservableObject, IDisposable
 
     public string Path { get; }
     public SearchViewModel Search { get; }
+    public FilterViewModel Filter { get; }
+    public AnnotationViewModel Annotations { get; }
     public event EventHandler? SearchMatchNavigated;
     public string Name => System.IO.Path.GetFileName(Path);
     public string Size => string.Format(Strings.Log_FileSize, _session.Length);
@@ -86,7 +92,8 @@ internal sealed partial class LogViewerViewModel : ObservableObject, IDisposable
 
     public double ProgressPercent => _session.Length == 0 ? 100 : 100d * Progress.BytesScanned / _session.Length;
     public bool HasIndexedLines => Progress.LineCount != 0;
-    public ulong MaximumTopLine => Progress.LineCount > (ulong)ViewportLineCount ? Progress.LineCount - (ulong)ViewportLineCount : 0;
+    private ulong DisplayCount => Filter.IsActive ? Filter.Count : Progress.LineCount;
+    public ulong MaximumTopLine => DisplayCount > (ulong)ViewportLineCount ? DisplayCount - (ulong)ViewportLineCount : 0;
     // WPF's scrollbar uses doubles. Whole line offsets fit exactly up to 2^53; above that use a
     // scaled thumb while keyboard and jump navigation continue using exact 64-bit line numbers.
     private const double MaxExactScrollRange = 1L << 53;
@@ -103,9 +110,14 @@ internal sealed partial class LogViewerViewModel : ObservableObject, IDisposable
 
     partial void OnVisibleLinesChanged(IReadOnlyList<LogLine> value)
     {
-        DisplayRows = value.Select(line => new HighlightedLine(line, [])).ToArray();
+        DisplayRows = Decorate(value.Select(line => new HighlightedLine(line, [])));
         if (Search.ResultCount != 0) RefreshHighlights();
     }
+
+    private IReadOnlyList<HighlightedLine> Decorate(IEnumerable<HighlightedLine> lines) => lines.Select(row =>
+        row with { Rule = Annotations.Match(row.Line), Annotation = Annotations.AnnotationFor(row.Line.Number) }).ToArray();
+
+    private void RefreshAnnotations() => DisplayRows = Decorate(DisplayRows);
 
     private async void RefreshHighlights()
     {
@@ -117,7 +129,7 @@ internal sealed partial class LogViewerViewModel : ObservableObject, IDisposable
         {
             var highlighted = await Search.HighlightAsync(VisibleLines, operation.Token);
             operation.Token.ThrowIfCancellationRequested();
-            DisplayRows = highlighted;
+            DisplayRows = Decorate(highlighted);
         }
         catch (OperationCanceledException) when (operation.IsCancellationRequested) { }
         catch (ObjectDisposedException) when (operation.IsCancellationRequested) { }
@@ -134,7 +146,7 @@ internal sealed partial class LogViewerViewModel : ObservableObject, IDisposable
         token.ThrowIfCancellationRequested();
         if (match.LineNumber > Progress.LineCount)
             throw new CoreException(IndexError ?? Strings.Search_IndexUnavailable);
-        var target = match.LineNumber - 1;
+        var target = await LocateOriginalAsync(match.LineNumber, token) ?? throw new CoreException(Strings.Filter_LineUnavailable);
         await NavigateAsync(target);
         token.ThrowIfCancellationRequested();
         var row = VisibleLines.FirstOrDefault(line => line.Number == match.LineNumber);
@@ -176,8 +188,8 @@ internal sealed partial class LogViewerViewModel : ObservableObject, IDisposable
                 {
                     Progress = progress;
                     IndexStatus = string.Format(progress.IsComplete ? Strings.Log_IndexComplete : Strings.Log_IndexProgress, progress.LineCount);
-                    var desiredCount = (int)Math.Min((ulong)ViewportLineCount, progress.LineCount - TopLine);
-                    if (desiredCount > VisibleLines.Count)
+                    if (Filter.IsActive) await Filter.RefreshAvailableAsync();
+                    else if ((int)Math.Min((ulong)ViewportLineCount, progress.LineCount - Math.Min(TopLine, progress.LineCount)) > VisibleLines.Count)
                         await NavigateAsync(TopLine);
                     timer.Restart();
                 }
@@ -245,14 +257,42 @@ internal sealed partial class LogViewerViewModel : ObservableObject, IDisposable
     }
 
     [RelayCommand(AllowConcurrentExecutions = true)]
-    private Task JumpToLineAsync()
+    private async Task JumpToLineAsync()
     {
         if (!ulong.TryParse(JumpLine, out var line) || line == 0 || line > Progress.LineCount)
         {
             NavigationError = string.Format(Strings.Log_InvalidLine, Progress.LineCount);
-            return Task.CompletedTask;
+            return;
         }
-        return NavigateAsync(line - 1);
+        await NavigateOriginalAsync(line);
+    }
+
+    private Task<ulong?> LocateOriginalAsync(ulong line, CancellationToken token) => Filter.IsActive
+        ? Filter.LocateAsync(line, token) : Task.FromResult<ulong?>(line - 1);
+
+    public async Task NavigateOriginalAsync(ulong line)
+    {
+        try
+        {
+            if (line > Progress.LineCount && !IsIndexing && !Progress.IsComplete) _ = IndexAsync();
+            while (line > Progress.LineCount && IsIndexing && !_disposed) await Task.Delay(25);
+            if (_disposed) return;
+            if (line == 0 || line > Progress.LineCount) { NavigationError = string.Format(Strings.Log_InvalidLine, Progress.LineCount); return; }
+            var target = await LocateOriginalAsync(line, CancellationToken.None);
+            if (target is null) { NavigationError = Strings.Filter_LineUnavailable; return; }
+            await NavigateAsync(target.Value);
+        }
+        catch (CoreException error) { NavigationError = error.Message; }
+    }
+
+    private async Task RefreshFilterAsync(bool reset)
+    {
+        if (_disposed) return;
+        if (reset) { _pageLoad?.Cancel(); VisibleLines = []; TopLine = 0; SliceOffset = 0; }
+        OnPropertyChanged(nameof(ScrollMaximum));
+        OnPropertyChanged(nameof(ScrollPosition));
+        if (reset || VisibleLines.Count < (int)Math.Min((ulong)ViewportLineCount, DisplayCount - Math.Min(TopLine, DisplayCount)))
+            await NavigateAsync(TopLine);
     }
 
     public async Task NavigateAsync(ulong requestedTop)
@@ -266,7 +306,7 @@ internal sealed partial class LogViewerViewModel : ObservableObject, IDisposable
         _pageLoad = operation;
         try
         {
-            var count = (int)Math.Min((ulong)ViewportLineCount, Progress.LineCount - TopLine);
+            var count = (int)Math.Min((ulong)ViewportLineCount, DisplayCount - TopLine);
             var start = TopLine;
             var offset = SliceOffset;
             var rows = count == 0 ? [] : await ReadViewportAsync(start, count, offset, operation.Token);
@@ -275,7 +315,7 @@ internal sealed partial class LogViewerViewModel : ObservableObject, IDisposable
             if (offset > limit)
             {
                 offset = limit;
-                rows = count == 0 ? [] : await _session.ReadLinesAsync(start, count, operation.Token, offset);
+                rows = count == 0 ? [] : await ReadViewportAsync(start, count, offset, operation.Token);
             }
             operation.Token.ThrowIfCancellationRequested();
             SliceOffset = offset;
@@ -303,6 +343,7 @@ internal sealed partial class LogViewerViewModel : ObservableObject, IDisposable
     {
         // Reuse the overlapping part of the last loaded viewport. A small wheel movement needs
         // only the newly exposed lines, while a jump outside the page fetches a fresh viewport.
+        if (Filter.IsActive) return await Filter.ReadPageAsync(start, count, offset, token);
         var cached = VisibleLines;
         if (cached.Count == 0 || _loadedSliceOffset != offset)
             return await _session.ReadLinesAsync(start, count, token, offset);
@@ -326,6 +367,7 @@ internal sealed partial class LogViewerViewModel : ObservableObject, IDisposable
         _disposed = true;
         _highlighting?.Cancel();
         Search.Dispose();
+        Filter.Dispose();
         _indexing?.Cancel();
         _pageLoad?.Cancel();
         _session.Dispose();
