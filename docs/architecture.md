@@ -2,7 +2,10 @@
 
 **Status:** Cinder opens a single read-only local file. The shell supports the file dialog, drag and
 drop, command-line paths and recent files. Background indexing reports progress and can be
-cancelled. A virtual line view displays indexed UTF-8 lines with line numbers, scrolling and jump to line.
+cancelled. A virtual line view displays indexed lines with line numbers, scrolling and jump to line.
+UTF-8, UTF-16 LE/BE, Windows-1252 and LF/CRLF are detected and can be overridden per open session.
+The viewer horizontally scrolls long lines and retrieves bounded portions of exceptionally long
+lines. Large-file navigation and all four Phase 1 performance targets were verified on a 10 GiB log.
 
 ## Decided
 
@@ -12,7 +15,7 @@ cancelled. A virtual line view displays indexed UTF-8 lines with line numbers, s
 - **Stack (decided 2026-12-20):** a Rust core, a C API between them, a WPF UI on .NET 10. Rust was
   chosen over C++20 for the `regex`, `memchr` and `aho-corasick` crates (ripgrep's search engine, with
   linear-time regex), memory safety while parsing untrusted files, and a plain P/Invoke boundary instead
-  of C++/CLI. Not benchmarked yet: measure in roadmap Phase 1.
+  of C++/CLI. Initial Phase 1 performance measurements are in [performance.md](performance.md).
 - **Look:** FireStudio's design system, generated from `src/Cinder.App/Theming/design-tokens.json`
   (see [theme.md](theme.md)).
 
@@ -21,7 +24,10 @@ cancelled. A virtual line view displays indexed UTF-8 lines with line numbers, s
 1. **Core** (`src/Cinder.Core`, Rust, a Cargo workspace member at the repo root). Built as a `cdylib`
    (`cinder_core.dll`) and an `rlib` so `cargo test` works. File access, line indexing, search and
    tailing live here. `FileSession` owns a read-only file and its original length, and provides bounded
-   byte reads. `LineIndex` scans one bounded chunk at a time and stores sparse line-offset checkpoints.
+   byte reads. `TextFormat` detects BOMs, BOM-less UTF-16 zero-byte patterns, valid UTF-8 prefixes and
+   Windows-1252 fallback in a 64 KiB sample. Ambiguous BOM-less files may need an override. `LineIndex`
+   scans one bounded chunk at a time and stores sparse byte-offset checkpoints. Automatic line-ending
+   handling accepts LF and CRLF, while a manual mode uses only its selected delimiter.
    On Windows, the core maps short-lived read-only windows when the original file can be reopened
    with write/delete sharing denied, and uses bounded reads when it cannot. A detected file change
    ends the current operation with a reopen message. No UI concepts.
@@ -31,6 +37,10 @@ cancelled. A virtual line view displays indexed UTF-8 lines with line numbers, s
    file-opening commands. `Features/LogViewer` wraps the native session and owns the virtual line
    viewport. It fetches bounded pages asynchronously, reuses overlapping rows and cancels outdated
    page requests. The scrollbar reflects the indexed line count; the view model uses 64-bit offsets.
+   The session decodes raw source bytes in the detected or selected encoding; applying a format
+   override reopens and reindexes the file without modifying it. Line reads report the full byte
+   length and an aligned, bounded slice. The virtual view uses horizontal scrolling inside each
+   loaded portion and a byte-position scrollbar for lines exceeding the slice budget.
    `RecentFilesStore` persists successful opens under local app data. Async session methods run
    bounded native operations off the UI thread, and the managed safe handle releases the Rust session.
 
@@ -46,8 +56,8 @@ Rules for every export (also in the header comment of `src/Cinder.Core/src/lib.r
   `cinder_*_free` function. The app never frees Rust memory, and Rust never frees .NET memory.
 - **Strings are UTF-8 pointer plus length**, never NUL-terminated.
 - **Versioning:** `ABI_VERSION` in `lib.rs` and `NativeCore.ExpectedAbiVersion` change together on any
-  change the app must know about. `App.OnStartup` refuses to start on a mismatch. Version 3 supports
-  session open/free, bounded reads, incremental indexing and indexed line reads.
+  change the app must know about. `App.OnStartup` refuses to start on a mismatch. Version 5 supports
+  session open/free with format selection and metadata, bounded reads, incremental indexing and indexed line slices.
 - **Errors** are returned as codes. `cinder_last_error` copies the UTF-8 error message into a caller-owned
   buffer on the same thread, before the next operation. `NativeCore` turns a failed status into
   `CoreException` on the managed side.
@@ -83,3 +93,6 @@ following, and the Preferences-driven appearance settings.
   and `Snapshots/ScreenSnapshots` (see [snapshots.md](snapshots.md)).
 - Log viewer tests cover opening, recent files, indexing/cancellation, virtual page navigation and
   the WPF entry points. Interop tests use temporary logs to verify native reads and the line index.
+- Encoding and long-line tests cover automatic and manual formats, character-aligned slices, and
+  horizontal navigation. The opt-in 10 GiB benchmark verifies offsets beyond 4 GiB and records
+  throughput, memory use and navigation timings (see [performance.md](performance.md)).

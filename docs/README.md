@@ -38,6 +38,7 @@ graph is small for now. It covers C#, XAML and Rust.
 | [theme-collection-accessible.md](theme-collection-accessible.md) | The ten accessible themes (implemented; `design-tokens.json` holds the real values) |
 | [snapshots.md](snapshots.md) | How to render screens to PNG to review the design, and how to add a screen |
 | [roadmap.md](roadmap.md) | What is done, what is next, and the order of work |
+| [performance.md](performance.md) | Phase 1 performance targets, 10 GiB benchmark results and how to repeat the run |
 | [known-bugs.md](known-bugs.md) | Runtime bugs found while testing. Code comments cite them as "known-bugs #N" |
 
 Plans for substantial features go in `plans/<feature>.md` and are deleted once merged (see AGENTS.md).

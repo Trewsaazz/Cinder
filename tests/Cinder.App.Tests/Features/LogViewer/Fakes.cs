@@ -7,22 +7,34 @@ internal sealed class FakeLogSession(string text = "first\nsecond\n") : ILogSess
 {
     public bool IsDisposed { get; private set; }
     public ulong Length => (ulong)System.Text.Encoding.UTF8.GetByteCount(text);
+    public LogFormatOptions Options { get; init; }
+    public LogFormatInfo Format { get; init; } = new(LogEncoding.Utf8, DetectedLineEndings.Lf, 0);
     public Task<string> ReadPreviewAsync(CancellationToken cancellationToken) => Task.FromResult(text);
     private string[] Lines => text.Length == 0 ? [] : (text.EndsWith('\n') ? text[..^1] : text).Split('\n');
     public Func<CancellationToken, Task<IndexProgress>>? NextIndex { get; set; }
     public Func<ulong, int, CancellationToken, Task<IReadOnlyList<LogLine>>>? ReadPage { get; set; }
+    public Func<ulong, int, ulong, CancellationToken, Task<IReadOnlyList<LogLine>>>? ReadSlice { get; set; }
     public Task<IndexProgress> IndexNextAsync(CancellationToken cancellationToken) =>
         NextIndex?.Invoke(cancellationToken) ?? Task.FromResult(new IndexProgress(Length, (ulong)Lines.Length, true));
-    public Task<IReadOnlyList<LogLine>> ReadLinesAsync(ulong start, int count, CancellationToken cancellationToken) =>
-        ReadPage?.Invoke(start, count, cancellationToken) ??
-        Task.FromResult<IReadOnlyList<LogLine>>(Lines.Skip((int)start).Take(count).Select((line, index) => new LogLine(start + (ulong)index + 1, line.TrimEnd('\r'), false)).ToArray());
+    public Task<IReadOnlyList<LogLine>> ReadLinesAsync(ulong start, int count, CancellationToken cancellationToken, ulong byteOffset = 0) =>
+        ReadSlice?.Invoke(start, count, byteOffset, cancellationToken) ?? ReadPage?.Invoke(start, count, cancellationToken) ??
+        Task.FromResult<IReadOnlyList<LogLine>>(Lines.Skip((int)start).Take(count).Select((line, index) =>
+        {
+            var bytes = System.Text.Encoding.UTF8.GetBytes(line.TrimEnd('\r'));
+            var offset = (int)Math.Min(byteOffset, (ulong)bytes.Length);
+            var length = Math.Min(bytes.Length - offset, LogSession.LineSliceBytes);
+            return new LogLine(start + (ulong)index + 1, System.Text.Encoding.UTF8.GetString(bytes, offset, length),
+                offset + length < bytes.Length, (ulong)bytes.Length, (ulong)offset);
+        }).ToArray());
     public void Dispose() => IsDisposed = true;
 }
 
 internal sealed class FakeLogSessionFactory : ILogSessionFactory
 {
     public Func<string, CancellationToken, Task<ILogSession>> Open { get; set; } = (_, _) => Task.FromResult<ILogSession>(new FakeLogSession());
-    public Task<ILogSession> OpenAsync(string path, CancellationToken cancellationToken) => Open(path, cancellationToken);
+    public Func<string, CancellationToken, LogFormatOptions, Task<ILogSession>>? OpenFormatted { get; set; }
+    public Task<ILogSession> OpenAsync(string path, CancellationToken cancellationToken, LogFormatOptions options = default) =>
+        OpenFormatted?.Invoke(path, cancellationToken, options) ?? Open(path, cancellationToken);
 }
 
 internal sealed class FakeDialogService : IDialogService

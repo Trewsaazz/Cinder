@@ -2,12 +2,13 @@
 
 ## Where things stand
 
-The scaffold is complete. Cinder can open a single local log file read-only, remember recent files,
-show UTF-8 text immediately and build a line index in the background with progress and cancellation.
-The virtual line view supports line numbers, scrolling and jumping to an indexed line.
+Phase 1 is complete. Cinder opens a single local log file read-only, remembers recent files,
+detects and overrides UTF-8, UTF-16 and Windows-1252 text and builds a line index in the background
+with progress and cancellation. The virtual view supports line numbers, scrolling, long-line portions
+and jumping to an indexed line. A 10 GiB benchmark met all four agreed performance targets.
 
-The first three Phase 1 features were approved and implemented. The remaining feature phases are
-draft. Tick an item only when its acceptance criteria are met (AGENTS.md).
+Phase 1 was approved and implemented. The remaining feature phases are draft. Tick an item only
+when its acceptance criteria are met (AGENTS.md).
 
 ## Done
 
@@ -17,8 +18,8 @@ draft. Tick an item only when its acceptance criteria are met (AGENTS.md).
 ## Phase 0: decisions and scaffolding
 
 - [ ] Product spec: what version 1 opens and does, and what it leaves out. The product goal and
-      Windows x64 platform are already recorded in [architecture.md](architecture.md); the v1 scope
-      and measurable performance targets still need agreement.
+      Windows x64 platform are already recorded in [architecture.md](architecture.md), and initial
+      performance targets in [performance.md](performance.md); the full v1 scope still needs agreement.
 - [x] Stack decision recorded in [architecture.md](architecture.md): Rust core, C API, WPF on .NET 10
 - [x] Solution, app, Rust core and test projects; `dotnet build Cinder.slnx`, `eng/run-tests.ps1`
       (`cargo test` and the app tests pass; the build runs `cargo build` first)
@@ -28,7 +29,7 @@ draft. Tick an item only when its acceptance criteria are met (AGENTS.md).
 - [x] Theming code copied from FireStudio, so the generated palettes are used by the app (data grid,
       SQL editor, docking and the custom-theme editor left out on purpose)
 - [x] Screen snapshot tooling: `eng/snapshots.ps1`, `Snapshot` harness, [snapshots.md](snapshots.md),
-      with welcome, open log and indexing states of the main window
+      with welcome, open log, indexing and long-line states of the main window
 - [ ] Logo, brand colour and trademark check. The inherited FireStudio burgundy is provisional
       (see [theme.md](theme.md)); Cinder still has no logo or window icon.
 
@@ -39,10 +40,9 @@ draft. Tick an item only when its acceptance criteria are met (AGENTS.md).
       with progress and Cancel
 - [x] Virtual line list with smooth scrolling, line numbers, jump to line, scroll bar that is accurate
       once indexed
-- [ ] Encodings (UTF-8, UTF-16, Windows-1252) and line endings (LF, CRLF), detected and overridable
-- [ ] Files over 4 GB, and lines longer than the screen (horizontal scroll or wrap)
-- [ ] Performance targets written down and measured, for example time to first screen and memory use on a
-      10 GB file
+- [x] Encodings (UTF-8, UTF-16, Windows-1252) and line endings (LF, CRLF), detected and overridable
+- [x] Files over 4 GB, and lines longer than the screen (horizontal scroll and bounded long-line portions)
+- [x] Performance targets written down and measured on a 10 GiB file (see [performance.md](performance.md))
 
 ## Phase 2: search
 

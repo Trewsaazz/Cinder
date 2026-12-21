@@ -9,15 +9,17 @@
 
 mod file_session;
 mod line_index;
+mod text_format;
 
-use file_session::FileSession;
+use file_session::{FileSession, LineSlice};
 use line_index::IndexProgress;
 use std::cell::RefCell;
 use std::panic::{UnwindSafe, catch_unwind};
 use std::{path::Path, ptr, slice, str};
+use text_format::{FormatInfo, FormatOptions};
 
 /// Bumped on every change to the C API that the app must know about. The app refuses to start on a mismatch.
-pub const ABI_VERSION: u32 = 3;
+pub const ABI_VERSION: u32 = 5;
 
 const OK: i32 = 0;
 const INVALID_ARGUMENT: i32 = 1;
@@ -74,16 +76,20 @@ pub unsafe extern "C" fn cinder_last_error(buffer: *mut u8, capacity: usize) -> 
 pub unsafe extern "C" fn cinder_session_open(
     path: *const u8,
     path_length: usize,
+    encoding: u32,
+    line_mode: u32,
     output: *mut *mut FileSession,
     length: *mut u64,
+    format: *mut FormatInfo,
 ) -> i32 {
     call(|| {
-        if output.is_null() || length.is_null() {
+        if output.is_null() || length.is_null() || format.is_null() {
             return fail(INVALID_ARGUMENT, "Missing output pointer");
         }
         unsafe {
             *output = ptr::null_mut();
             *length = 0;
+            *format = FormatInfo::default();
         }
         if path.is_null() || path_length == 0 || path_length > isize::MAX as usize {
             return fail(INVALID_ARGUMENT, "Missing or invalid file path");
@@ -92,10 +98,15 @@ pub unsafe extern "C" fn cinder_session_open(
             Ok(path) => path,
             Err(error) => return fail(INVALID_ARGUMENT, error),
         };
-        match FileSession::open(Path::new(path)) {
+        let options = match FormatOptions::from_codes(encoding, line_mode) {
+            Ok(options) => options,
+            Err(error) => return fail(INVALID_ARGUMENT, error),
+        };
+        match FileSession::open(Path::new(path), options) {
             Ok(session) => {
                 unsafe {
                     *length = session.length();
+                    *format = session.format().info();
                     *output = Box::into_raw(Box::new(session));
                 }
                 OK
@@ -175,24 +186,24 @@ pub unsafe extern "C" fn cinder_session_index_next(
     })
 }
 
-/// Read a zero-based indexed line, without its LF or CRLF terminator. The caller provides a bounded
-/// buffer (maximum 64 KiB); truncated is set when the line contains more bytes than fit.
+/// Read a bounded byte range of a zero-based indexed line, without its terminator. The requested
+/// offset and buffer end are adjusted to whole encoded characters. The result reports the full
+/// line byte length, actual starting offset and bytes copied to the caller's buffer.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn cinder_session_read_line(
     session: *const FileSession,
     line: u64,
+    offset: u64,
     buffer: *mut u8,
     capacity: usize,
-    written: *mut usize,
-    truncated: *mut u32,
+    result: *mut LineSlice,
 ) -> i32 {
     call(|| {
         if session.is_null()
             || buffer.is_null()
             || capacity == 0
             || capacity > 64 * 1024
-            || written.is_null()
-            || truncated.is_null()
+            || result.is_null()
         {
             return fail(
                 INVALID_ARGUMENT,
@@ -200,11 +211,10 @@ pub unsafe extern "C" fn cinder_session_read_line(
             );
         }
         let buffer = unsafe { slice::from_raw_parts_mut(buffer, capacity) };
-        match unsafe { &*session }.read_line(line, buffer) {
-            Ok((count, clipped)) => {
+        match unsafe { &*session }.read_line_slice(line, offset, buffer) {
+            Ok(slice) => {
                 unsafe {
-                    *written = count;
-                    *truncated = u32::from(clipped);
+                    *result = slice;
                 }
                 OK
             }
@@ -236,6 +246,7 @@ mod tests {
         let path_bytes = path.to_str().unwrap().as_bytes();
         let mut session = ptr::null_mut();
         let mut length = 0;
+        let mut format = FormatInfo::default();
         let mut bytes = [0; 8];
         let mut written = 0;
         unsafe {
@@ -243,12 +254,17 @@ mod tests {
                 cinder_session_open(
                     path_bytes.as_ptr(),
                     path_bytes.len(),
+                    0,
+                    0,
                     &mut session,
-                    &mut length
+                    &mut length,
+                    &mut format
                 ),
                 OK
             );
             assert_eq!(length, 9);
+            assert_eq!(format.encoding, 1);
+            assert_eq!(format.detected_endings, 3);
             assert_eq!(
                 cinder_session_read(session, 5, bytes.as_mut_ptr(), bytes.len(), &mut written),
                 OK
@@ -273,8 +289,11 @@ mod tests {
                 cinder_session_open(
                     path_bytes.as_ptr(),
                     path_bytes.len(),
+                    0,
+                    0,
                     &mut session,
-                    &mut length
+                    &mut length,
+                    &mut format
                 ),
                 IO_ERROR
             );
