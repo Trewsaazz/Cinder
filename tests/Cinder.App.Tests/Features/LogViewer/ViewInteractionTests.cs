@@ -88,8 +88,10 @@ public class ViewInteractionTests
         finally { window.Close(); }
     });
 
-    [Fact]
-    public void FindShortcutResultsAndHighlightedRunsAreWired() => Sta.Run(() =>
+    [Theory]
+    [InlineData(1280, 800)]
+    [InlineData(860, 480)]
+    public void FindShortcutResultsAndHighlightedRunsAreWired(double width, double height) => Sta.Run(() =>
     {
         var matches = new SearchMatch[] { new(0, 1, 0, 5, "error"), new(1, 1, 6, 5, "error"), new(2, 2, 0, 5, "error") };
         var cursor = new FakeSearchSession(matches);
@@ -97,7 +99,7 @@ public class ViewInteractionTests
         var factory = new FakeLogSessionFactory { Open = (_, _) => Task.FromResult<ILogSession>(session) };
         var shell = new ShellViewModel(factory, new FakeDialogService(), new FakeRecentFilesStore());
         using var errors = new BindingErrors();
-        var window = new MainWindow(shell) { ShowActivated = false, Left = -10000, Top = -10000 };
+        var window = new MainWindow(shell) { ShowActivated = false, Left = -10000, Top = -10000, Width = width, Height = height };
         try
         {
             ThemeHost.Apply(window.Resources, AppTheme.Forge);
@@ -111,7 +113,8 @@ public class ViewInteractionTests
             document.Search.Query = "error";
             document.Search.FindCommand.ExecuteAsync(null).GetAwaiter().GetResult();
             window.UpdateLayout();
-            Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.Render);
+            Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+            window.UpdateLayout();
             Assert.Equal(3UL, document.Search.ResultCount);
             Assert.Equal(2, document.DisplayRows[0].Highlights.Count);
             var view = FindView(window) ?? throw new InvalidOperationException("Log view was not created");
@@ -122,8 +125,21 @@ public class ViewInteractionTests
             Assert.Single(text.Inlines.OfType<Run>(), HighlightedText.IsSelected);
             var panel = Assert.IsType<SearchView>(view.FindName("FindPanel"));
             var results = Assert.IsType<ItemsControl>(panel.FindName("ResultList"));
-            var resultContainer = results.ItemContainerGenerator.ContainerFromIndex(2)!;
+            // The result page depends on the window size and DPI. Scroll to the last result
+            // when the narrow Find panel cannot show all three matches at once.
+            if (!document.Search.Results.Any(match => match.Index == 2))
+            {
+                var resultScroll = Assert.IsType<ScrollBar>(panel.FindName("ResultScrollBar"));
+                resultScroll.RaiseEvent(new ScrollEventArgs(ScrollEventType.ThumbPosition, resultScroll.Maximum)
+                { RoutedEvent = ScrollBar.ScrollEvent });
+            }
+            window.UpdateLayout();
+            Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+            window.UpdateLayout();
+            var target = Assert.Single(document.Search.Results, match => match.Index == 2);
+            var resultContainer = Assert.IsAssignableFrom<DependencyObject>(results.ItemContainerGenerator.ContainerFromItem(target));
             var resultButton = FindButton(resultContainer) ?? throw new InvalidOperationException("Result was not rendered");
+            resultButton.BringIntoView();
             resultButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Assert.Equal(2UL, document.Search.SelectedMatch!.LineNumber);
             Assert.True(document.DisplayRows.Single(row => row.Line.Number == 2).Highlights.Single().Selected);

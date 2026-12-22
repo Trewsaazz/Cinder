@@ -1,5 +1,9 @@
 using Cinder.App.Features.Annotations;
 using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.ComponentModel;
+using System.Windows.Threading;
 using Cinder.App.Features.LogViewer;
 using Cinder.App.Shell;
 
@@ -8,6 +12,7 @@ namespace Cinder.App;
 public partial class MainWindow : Window
 {
     private readonly ShellViewModel _shell;
+    private bool _waitingToClose;
 
     public MainWindow() : this(new ShellViewModel(new LogSessionFactory(), new DialogService(), new RecentFilesStore(), new AnnotationStore())) { }
 
@@ -16,13 +21,50 @@ public partial class MainWindow : Window
         _shell = shell;
         InitializeComponent();
         DataContext = shell;
+        _shell.PropertyChanged += OnShellChanged;
+        SyncSplit();
+    }
+
+    private void OnShellChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(ShellViewModel.HasSplit)) SyncSplit();
+    }
+
+    private void SyncSplit()
+    {
+        LeftColumn.MinWidth = RightColumn.MinWidth = _shell.HasSplit ? 260 : 0;
+        LeftColumn.Width = new GridLength(1, GridUnitType.Star);
+        RightColumn.Width = _shell.HasSplit ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
+    }
+
+    private void OnTabSelected(object sender, SelectionChangedEventArgs e)
+    {
+        if (ReferenceEquals(e.OriginalSource, DocumentTabs) && DocumentTabs.SelectedItem is LogViewerViewModel document)
+        {
+            _shell.SelectDocument(document);
+            Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () =>
+            {
+                if (IsLoaded && DocumentTabs.SelectedItem is { } item && DocumentTabs.ItemContainerGenerator.ContainerFromItem(item) is TabItem selected)
+                    selected.BringIntoView();
+            });
+        }
+    }
+
+    private void OnPaneMouseDown(object sender, MouseButtonEventArgs e) => ActivatePane(sender);
+    private void OnPaneKeyboardFocus(object sender, KeyboardFocusChangedEventArgs e) => ActivatePane(sender);
+
+    private void ActivatePane(object sender)
+    {
+        if (sender is ContentControl { Content: LogViewerViewModel document })
+            _shell.SelectDocument(document);
     }
 
     internal Task OpenPathAsync(string path) => _shell.OpenPathAsync(path);
+    internal Task OpenPathsAsync(IReadOnlyList<string> paths) => _shell.OpenPathsAsync(paths);
 
     private void OnDragOver(object sender, DragEventArgs e)
     {
-        e.Effects = GetDroppedPath(e.Data) is not null ? DragDropEffects.Copy : DragDropEffects.None;
+        e.Effects = GetDroppedPaths(e.Data).Length > 0 ? DragDropEffects.Copy : DragDropEffects.None;
         e.Handled = true;
     }
 
@@ -32,14 +74,35 @@ public partial class MainWindow : Window
         await OpenDroppedFileAsync(e.Data);
     }
 
-    internal Task OpenDroppedFileAsync(IDataObject data) => GetDroppedPath(data) is { } path
-        ? OpenPathAsync(path) : Task.CompletedTask;
+    internal Task OpenDroppedFileAsync(IDataObject data) => OpenPathsAsync(GetDroppedPaths(data));
 
-    private static string? GetDroppedPath(IDataObject data) =>
-        data.GetData(DataFormats.FileDrop) is string[] { Length: 1 } paths ? paths[0] : null;
+    private static string[] GetDroppedPaths(IDataObject data) =>
+        data.GetData(DataFormats.FileDrop) as string[] ?? [];
+
+    protected override void OnClosing(CancelEventArgs e)
+    {
+        if (_shell.HasPendingPreparations)
+        {
+            e.Cancel = true;
+            if (!_waitingToClose)
+            {
+                _waitingToClose = true;
+                IsEnabled = false;
+                _ = CloseAfterCancellationAsync();
+            }
+        }
+        base.OnClosing(e);
+    }
+
+    private async Task CloseAfterCancellationAsync()
+    {
+        await _shell.CancelPreparationsAsync();
+        await Dispatcher.InvokeAsync(Close, DispatcherPriority.Background);
+    }
 
     protected override void OnClosed(EventArgs e)
     {
+        _shell.PropertyChanged -= OnShellChanged;
         _shell.Dispose();
         base.OnClosed(e);
     }

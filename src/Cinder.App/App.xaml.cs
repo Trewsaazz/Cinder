@@ -40,7 +40,7 @@ public partial class App : Application
         var window = new MainWindow();
         MainWindow = window;
         window.Show();
-        if (e.Args.Length == 1)
-            await window.OpenPathAsync(e.Args[0]);
+        if (e.Args.Length > 0)
+            await window.OpenPathsAsync(e.Args);
     }
 }

@@ -11,10 +11,36 @@ namespace Cinder.App.Interop;
 internal static partial class NativeCore
 {
     // The version of the C API this app was written against; keep in step with ABI_VERSION in lib.rs.
-    public const uint ExpectedAbiVersion = 8;
+    public const uint ExpectedAbiVersion = 10;
+
+    [LibraryImport("cinder_core", EntryPoint = "cinder_gzip_open")]
+    private static unsafe partial int GzipOpenNative(byte* path, nuint length, out nint reader);
+    [LibraryImport("cinder_core", EntryPoint = "cinder_gzip_read")]
+    private static unsafe partial int GzipReadNative(GzipHandle reader, byte* buffer, nuint capacity, out nuint written, out uint complete);
+    [LibraryImport("cinder_core", EntryPoint = "cinder_gzip_free")]
+    internal static partial void FreeGzip(nint reader);
+
+    public static unsafe GzipHandle OpenGzip(string path)
+    {
+        var bytes = Encoding.UTF8.GetBytes(path);
+        fixed (byte* pointer = bytes)
+        {
+            Check(GzipOpenNative(pointer, (nuint)bytes.Length, out var reader));
+            return new GzipHandle(reader);
+        }
+    }
+
+    public static unsafe (int Count, bool Complete) ReadGzip(GzipHandle reader, byte[] buffer)
+    {
+        fixed (byte* pointer = buffer)
+        {
+            Check(GzipReadNative(reader, pointer, (nuint)buffer.Length, out var written, out var complete));
+            return (checked((int)written), complete != 0);
+        }
+    }
 
     [StructLayout(LayoutKind.Sequential)]
-    internal struct NativeTimestampRecord { public ulong Line; public long UnixMicros; }
+    internal struct NativeTimestampRecord { public ulong Line; public long UnixMicros; public ulong ByteOffset; }
     [StructLayout(LayoutKind.Sequential)]
     private struct NativeTimestampProgress { public ulong BytesScanned; public uint Complete; }
 
@@ -145,11 +171,14 @@ internal static partial class NativeCore
         }
     }
 
-    public static unsafe int Read(SessionHandle session, ulong offset, byte[] buffer)
+    public static unsafe int Read(SessionHandle session, ulong offset, byte[] buffer, int? count = null)
     {
+        var capacity = count ?? buffer.Length;
+        ArgumentOutOfRangeException.ThrowIfNegative(capacity);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(capacity, buffer.Length);
         fixed (byte* pointer = buffer)
         {
-            Check(ReadNative(session, offset, pointer, (nuint)buffer.Length, out var written));
+            Check(ReadNative(session, offset, pointer, (nuint)capacity, out var written));
             return checked((int)written);
         }
     }
@@ -236,6 +265,12 @@ internal static partial class NativeCore
     }
 }
 
+internal sealed class GzipHandle : SafeHandleZeroOrMinusOneIsInvalid
+{
+    public GzipHandle(nint value) : base(true) => SetHandle(value);
+    protected override bool ReleaseHandle() { NativeCore.FreeGzip(handle); return true; }
+}
+
 internal sealed class TimestampHandle : SafeHandleZeroOrMinusOneIsInvalid
 {
     public TimestampHandle(nint value) : base(true) => SetHandle(value);
@@ -250,12 +285,17 @@ internal sealed class SearchHandle : SafeHandleZeroOrMinusOneIsInvalid
 
 internal sealed class SessionHandle : SafeHandleZeroOrMinusOneIsInvalid
 {
+    private IDisposable? _backingLifetime;
+
     public SessionHandle(nint value) : base(true) => SetHandle(value);
+
+    // Keep staged data alive until the last in-flight P/Invoke releases the native session.
+    internal void OwnBackingLifetime(IDisposable lifetime) => _backingLifetime = lifetime;
 
     protected override bool ReleaseHandle()
     {
         NativeCore.Free(handle);
+        _backingLifetime?.Dispose();
         return true;
     }
-
 }

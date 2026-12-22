@@ -4,19 +4,19 @@
              xmlns:res="clr-namespace:Cinder.App.Resources">
     <UserControl.Resources><BooleanToVisibilityConverter x:Key="ScanningVisibility" /></UserControl.Resources>
     <StackPanel>
-        <DockPanel Margin="{DynamicResource Gap.Bottom.2}">
-            <Button DockPanel.Dock="Right" Content="{x:Static res:Strings.Filter_Clear}" Command="{Binding ClearCommand}" Style="{DynamicResource Button.Secondary}" />
-            <Button DockPanel.Dock="Right" Content="{x:Static res:Strings.Search_Cancel}" Command="{Binding CancelCommand}" IsEnabled="{Binding IsScanning}" Style="{DynamicResource Button.Secondary}" Margin="{DynamicResource Gap.Right.2}" />
-            <Button DockPanel.Dock="Right" Content="{x:Static res:Strings.Log_FormatApply}" Command="{Binding ApplyCommand}" Style="{DynamicResource Button.Secondary}" Margin="{DynamicResource Gap.Right.2}" />
-            <TextBox Text="{Binding Query, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="{x:Static res:Strings.Filter_Pattern}">
-                <TextBox.InputBindings><KeyBinding Key="Enter" Command="{Binding ApplyCommand}" /></TextBox.InputBindings>
-            </TextBox>
-        </DockPanel>
-        <StackPanel Orientation="Horizontal" Margin="{DynamicResource Gap.Bottom.2}">
+        <TextBox Text="{Binding Query, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="{x:Static res:Strings.Filter_Pattern}" Margin="{DynamicResource Gap.Bottom.1}">
+            <TextBox.InputBindings><KeyBinding Key="Enter" Command="{Binding ApplyCommand}" /></TextBox.InputBindings>
+        </TextBox>
+        <WrapPanel Margin="{DynamicResource Gap.Bottom.2}">
+            <Button Content="{x:Static res:Strings.Log_FormatApply}" Command="{Binding ApplyCommand}" Style="{DynamicResource Button.Secondary}" Margin="{DynamicResource Gap.Right.2}" />
+            <Button Content="{x:Static res:Strings.Search_Cancel}" Command="{Binding CancelCommand}" IsEnabled="{Binding IsScanning}" Style="{DynamicResource Button.Secondary}" Margin="{DynamicResource Gap.Right.2}" />
+            <Button Content="{x:Static res:Strings.Filter_Clear}" Command="{Binding ClearCommand}" Style="{DynamicResource Button.Secondary}" />
+        </WrapPanel>
+        <WrapPanel Margin="{DynamicResource Gap.Bottom.2}">
             <CheckBox Content="{x:Static res:Strings.Filter_Exclude}" IsChecked="{Binding Exclude}" Margin="{DynamicResource Gap.Right.3}" />
             <CheckBox Content="{x:Static res:Strings.Search_Regex}" IsChecked="{Binding UseRegex}" Margin="{DynamicResource Gap.Right.3}" />
             <CheckBox Content="{x:Static res:Strings.Search_MatchCase}" IsChecked="{Binding MatchCase}" />
-        </StackPanel>
+        </WrapPanel>
         <DockPanel>
             <TextBlock DockPanel.Dock="Right" Text="{Binding AvailableDescription}" Style="{DynamicResource Text.Caption}" Visibility="{Binding IsActive, Converter={StaticResource ScanningVisibility}}" />
             <TextBlock Text="{Binding Status}" Style="{DynamicResource Text.Caption}" />

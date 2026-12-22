@@ -1,0 +1,18 @@
+<Window x:Class="Cinder.App.Features.Archives.ArchiveMemberDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:res="clr-namespace:Cinder.App.Resources"
+        Style="{DynamicResource Window.Dialog}" Title="{x:Static res:Strings.Archive_SelectMember}"
+        Width="620" Height="450" MinWidth="380" MinHeight="280"
+        ResizeMode="CanResize" WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
+    <DockPanel Margin="{DynamicResource Inset.Island}">
+        <TextBlock DockPanel.Dock="Top" Text="{Binding ArchivePath}" TextWrapping="Wrap" Style="{DynamicResource Text.Muted}"
+                   Margin="{DynamicResource Gap.Bottom.3}" />
+        <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="{DynamicResource Gap.Top.3}">
+            <Button Content="{x:Static res:Strings.Common_Cancel}" IsCancel="True" Margin="{DynamicResource Gap.Right.2}" />
+            <Button x:Name="OpenMemberButton" Content="{x:Static res:Strings.Archive_OpenMember}" IsDefault="True" Click="OnOpen" Style="{DynamicResource Button.Primary}" />
+        </StackPanel>
+        <ListBox x:Name="MembersList" ItemsSource="{Binding Members}" DisplayMemberPath="Label"
+                 AutomationProperties.Name="{x:Static res:Strings.Archive_SelectMember}" MouseDoubleClick="OnMemberDoubleClick" />
+    </DockPanel>
+</Window>

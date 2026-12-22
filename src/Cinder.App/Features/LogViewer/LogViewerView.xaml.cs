@@ -13,29 +13,87 @@ namespace Cinder.App.Features.LogViewer;
 public partial class LogViewerView : UserControl
 {
     private ulong? _pendingMatch;
+    private LogViewerViewModel? _subscribedModel;
+    private bool _restoringScroll;
 
     public LogViewerView()
     {
         InitializeComponent();
         DataContextChanged += OnModelChanged;
-        Loaded += (_, _) => OnSearchMatchNavigated(this, EventArgs.Empty);
+        Loaded += (_, _) => AttachModel();
+        Unloaded += (_, _) => DetachModel();
+        SizeChanged += (_, _) => UpdateLayoutForWidth();
     }
 
     private LogViewerViewModel? Model => DataContext as LogViewerViewModel;
 
     private void OnModelChanged(object sender, DependencyPropertyChangedEventArgs e)
     {
-        if (e.OldValue is LogViewerViewModel previous)
+        DetachModel();
+        if (IsLoaded) AttachModel();
+    }
+
+    private void AttachModel()
+    {
+        if (Model is not { } current || ReferenceEquals(current, _subscribedModel)) return;
+        _subscribedModel = current;
+        current.SearchMatchNavigated += OnSearchMatchNavigated;
+        current.PropertyChanged += OnModelPropertyChanged;
+        current.Search.PropertyChanged += OnToolChanged;
+        current.Annotations.PropertyChanged += OnToolChanged;
+        current.Timeline.PropertyChanged += OnToolChanged;
+        UpdateLayoutForWidth();
+        _restoringScroll = true;
+        Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () =>
         {
-            previous.SearchMatchNavigated -= OnSearchMatchNavigated;
-            previous.PropertyChanged -= OnModelPropertyChanged;
-        }
-        if (e.NewValue is LogViewerViewModel current)
-        {
-            current.SearchMatchNavigated += OnSearchMatchNavigated;
-            current.PropertyChanged += OnModelPropertyChanged;
-        }
-        OnSearchMatchNavigated(this, EventArgs.Empty);
+            if (!ReferenceEquals(current, _subscribedModel)) return;
+            TextScroll.ScrollToHorizontalOffset(current.HorizontalOffset);
+            TextScroll.UpdateLayout();
+            _restoringScroll = false;
+            OnSearchMatchNavigated(this, EventArgs.Empty);
+        });
+    }
+
+    private void DetachModel()
+    {
+        if (_subscribedModel is not { } previous) return;
+        previous.SearchMatchNavigated -= OnSearchMatchNavigated;
+        previous.PropertyChanged -= OnModelPropertyChanged;
+        previous.Search.PropertyChanged -= OnToolChanged;
+        previous.Annotations.PropertyChanged -= OnToolChanged;
+        previous.Timeline.PropertyChanged -= OnToolChanged;
+        _subscribedModel = null;
+        _pendingMatch = null;
+        _restoringScroll = true;
+    }
+
+    private void OnToolChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == "IsVisible") UpdateLayoutForWidth();
+    }
+
+    private void UpdateLayoutForWidth()
+    {
+        if (ToolsHost is null || Model is not { } model) return;
+        var tools = (model.Search.IsVisible ? 1 : 0) + (model.Annotations.IsVisible ? 1 : 0) + (model.Timeline.IsVisible ? 1 : 0);
+        var narrow = ActualWidth < 850;
+        var bottomTools = narrow || ActualWidth - tools * 320 < 400;
+        DockPanel.SetDock(HeaderActions, narrow ? Dock.Bottom : Dock.Right);
+        HeaderActions.SetResourceReference(MarginProperty, narrow ? "Gap.Top.2" : "Gap.Left.3");
+        NavigationActions.HorizontalAlignment = narrow ? HorizontalAlignment.Left : HorizontalAlignment.Right;
+        ToolsHost.Visibility = tools > 0 ? Visibility.Visible : Visibility.Collapsed;
+        DockPanel.SetDock(ToolsHost, bottomTools ? Dock.Bottom : Dock.Right);
+        ToolsHost.SetResourceReference(MarginProperty, bottomTools ? "Gap.Top.2" : "Gap.Left.3");
+        ToolsPanel.Orientation = bottomTools ? Orientation.Vertical : Orientation.Horizontal;
+        ToolsHost.VerticalScrollBarVisibility = bottomTools ? ScrollBarVisibility.Auto : ScrollBarVisibility.Disabled;
+        ToolsHost.MaxHeight = bottomTools ? Math.Max(100, ActualHeight * 0.45) : double.PositiveInfinity;
+        FindPanel.Width = bottomTools ? double.NaN : 320;
+        MarksPanel.Width = bottomTools ? double.NaN : 290;
+        TimePanel.Width = bottomTools ? double.NaN : 310;
+        FindPanel.Height = bottomTools ? 320 : double.NaN;
+        MarksPanel.Height = bottomTools ? 380 : double.NaN;
+        foreach (var panel in new FrameworkElement[] { FindPanel, MarksPanel })
+            panel.SetResourceReference(MarginProperty, bottomTools ? "Gap.Bottom.2" : "Gap.Right.2");
     }
 
     private void OnSearchMatchNavigated(object? sender, EventArgs e)
@@ -82,6 +140,8 @@ public partial class LogViewerView : UserControl
     private async void OnViewportChanged(object sender, SizeChangedEventArgs e) => await UpdateViewportAsync();
     private async void OnTextScrollChanged(object sender, ScrollChangedEventArgs e)
     {
+        if (!_restoringScroll && e.HorizontalChange != 0 && ReferenceEquals(Model, _subscribedModel) && Model is { } model)
+            model.HorizontalOffset = e.HorizontalOffset;
         if (e.ViewportHeightChange != 0)
             await UpdateViewportAsync();
     }

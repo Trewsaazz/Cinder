@@ -11,7 +11,7 @@
   <data name="Log_OpenShortcut" xml:space="preserve"><value>Ctrl+O</value></data>
   <data name="Log_OpenPrompt" xml:space="preserve"><value>Open a log file or drop it here.</value></data>
   <data name="Log_RecentFiles" xml:space="preserve"><value>Recent files</value></data>
-  <data name="Log_FileFilter" xml:space="preserve"><value>Log and text files|*.log;*.txt|All files|*.*</value></data>
+  <data name="Log_FileFilter" xml:space="preserve"><value>Log and text files|*.log;*.txt;*.gz;*.zip|Compressed logs|*.gz;*.zip|All files|*.*</value></data>
   <data name="Log_CoreError" xml:space="preserve"><value>The log engine could not complete the operation.</value></data>
   <data name="Log_OpenError" xml:space="preserve"><value>Could not open {0}. {1}</value></data>
   <data name="Log_Opening" xml:space="preserve"><value>Opening file…</value></data>
@@ -245,4 +245,34 @@
   <data name="CustomTheme_Time" xml:space="preserve"><value>12:04:08</value></data>
   <data name="CustomTheme_TimeNext" xml:space="preserve"><value>12:04:09</value></data>
   <data name="CustomTheme_TimeLast" xml:space="preserve"><value>12:04:10</value></data>
+  <data name="Log_CloseTab" xml:space="preserve"><value>Close document</value></data>
+  <data name="Log_CloseShortcut" xml:space="preserve"><value>Ctrl+W</value></data>
+  <data name="Log_SplitView" xml:space="preserve"><value>Split view</value></data>
+  <data name="Log_EndSplit" xml:space="preserve"><value>End split</value></data>
+  <data name="Log_OpenDocuments" xml:space="preserve"><value>Open documents</value></data>
+  <data name="Log_ResizeSplit" xml:space="preserve"><value>Resize split view</value></data>
+  <data name="Archive_SelectMember" xml:space="preserve"><value>Choose a log in the ZIP archive</value></data>
+  <data name="Archive_OpenMember" xml:space="preserve"><value>Open member</value></data>
+  <data name="Archive_NoFiles" xml:space="preserve"><value>The ZIP archive contains no regular file entries.</value></data>
+  <data name="Archive_InvalidMember" xml:space="preserve"><value>The selected archive member is unavailable.</value></data>
+  <data name="Archive_Encrypted" xml:space="preserve"><value>Encrypted ZIP entries are unsupported.</value></data>
+  <data name="Archive_Checksum" xml:space="preserve"><value>The ZIP entry has an invalid length or checksum.</value></data>
+  <data name="Archive_MemberLabel" xml:space="preserve"><value>{0} · {1:N0} bytes</value></data>
+  <data name="Archive_DisplayPath" xml:space="preserve"><value>{0} › {1}</value></data>
+  <data name="Archive_Extracting" xml:space="preserve"><value>Extracting {0} · {1:N0} bytes</value></data>
+  <data name="Log_Snapshot" xml:space="preserve"><value>Read-only snapshot · live following unavailable</value></data>
+  <data name="Merge_Snapshot" xml:space="preserve"><value>Merged logs</value></data>
+  <data name="Merge_Command" xml:space="preserve"><value>Merge logs by timestamp…</value></data>
+  <data name="Merge_SelectTwo" xml:space="preserve"><value>Select at least two distinct log files to merge.</value></data>
+  <data name="Merge_Preparing" xml:space="preserve"><value>Preparing logs for merge…</value></data>
+  <data name="Merge_PreparingSource" xml:space="preserve"><value>Preparing {0}…</value></data>
+  <data name="Merge_Error" xml:space="preserve"><value>Could not merge logs. {0}</value></data>
+  <data name="Merge_Scanning" xml:space="preserve"><value>Scanning {0} ({1:N0}/{2:N0}) · {3:N0} bytes</value></data>
+  <data name="Merge_Sorting" xml:space="preserve"><value>Sorting {0:N0} events…</value></data>
+  <data name="Merge_Writing" xml:space="preserve"><value>Writing merged log · {0:N0} source bytes</value></data>
+  <data name="Merge_Undated" xml:space="preserve"><value>--- Undated content ---</value></data>
+  <data name="Merge_Source" xml:space="preserve"><value>[Source {0} · line {1:N0}]</value></data>
+  <data name="Merge_Summary" xml:space="preserve"><value>Timestamp-ordered snapshot · {0:N0} sources</value></data>
+  <data name="Merge_SourceLabel" xml:space="preserve"><value>{0}: {1}</value></data>
+  <data name="Archive_DuplicateMember" xml:space="preserve"><value>{0} ({1})</value></data>
 </root>

@@ -460,16 +460,24 @@ The virtual log rows use `Font.Code` and `FontSize.Code`. Line numbers, TRACE an
 `Brush.Text.Muted`. INFO and WARN use `Brush.Status.Info` and `Brush.Status.Warning`. ERROR and
 FATAL share `Brush.Status.Error`. Highlight rules also offer `Brush.Status.Success`. Level labels
 remain visible independently of colour. Syntax roles appear in the theme editor's structured
-sample. Cinder displays the original log text without syntax parsing.
+sample. Cinder displays the original log text without syntax parsing. The document strip uses the
+standard themed tab headers with a close button and horizontal scrolling. Split view shows
+two independent documents with the active pane outlined using the accent indicator. The
+splitter supports mouse and keyboard resizing. In narrow panes, toolbar controls wrap and
+the Find, timeline and annotation panels move below the log. The recent-file sidebar can be
+toggled from the File menu. ZIP files with more than one regular member use a themed selection
+dialog. Opening and merging display cancellable progress above the document strip. Snapshot
+tabs identify their source and indicate that following is unavailable. The merged viewer
+shows compact source labels and exposes the full source paths in the tab and path tooltips.
 
 ## 11. Search and filters
 
-The Find panel opens with Ctrl+F or Find and sits to the right of the log viewport in a tonal island.
+The Find panel opens with Ctrl+F or Find in a tonal island beside or below the log viewport.
 It has the search input, match case, whole word and regular expression controls, previous/next,
 progress and cancellation, and paged results with the original line number and byte position.
 Highlight matching text with `Brush.Editor.SearchMatch`; underline the selected match and show a
 caret for zero-length regex matches. Navigate the selected occurrence into the viewport. The filters
-and highlighting-rule UI are still planned.
+and highlighting-rule UI are available per document.
 
 ## 12. Motion
 

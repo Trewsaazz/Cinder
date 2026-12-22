@@ -2,16 +2,17 @@
 
 ## Where things stand
 
-Phases 1 through 4 are complete. Cinder opens a single local log file read-only, remembers recent files,
+Phases 1 through 5 are implemented. Cinder opens local log files read-only, remembers recent files,
 detects and overrides UTF-8, UTF-16 and Windows-1252 text and builds a line index in the background
 with progress and cancellation. The virtual view supports line numbers, scrolling, long-line portions
 and jumping to an indexed line. A 10 GiB benchmark met all four agreed performance targets. Phase 2
 adds case-sensitive, whole-word and regex Find, incremental cancellable results and match highlighting.
 Phase 3 provides include/exclude filters, labeled log levels, user highlight rules, persistent
 bookmarks and notes, timestamp navigation and a timeline. Phase 4 follows growing logs and recovers
-from rotation and truncation.
+from rotation and truncation. Phase 5 supports multiple file tabs, resizable split view, gzip and ZIP archives,
+and disk-backed timestamp merging.
 
-Phases 1 through 4 were approved and implemented. The remaining items are draft. Tick an item only
+Phases 1 through 5 were approved and implemented. The remaining items are draft. Tick an item only
 when its acceptance criteria are met (AGENTS.md).
 
 ## Done
@@ -70,9 +71,9 @@ when its acceptance criteria are met (AGENTS.md).
 
 ## Phase 5: more than one file
 
-- [ ] Tabs for several files; split view
-- [ ] Open `.gz` and `.zip` logs
-- [ ] Merge several files by timestamp
+- [x] Tabs for several files; split view with active-pane commands, independent state and multi-file opening
+- [x] Open `.gz` and `.zip` logs as cancellable, validated read-only snapshots, with ZIP member selection
+- [x] Merge several files by timestamp, including unordered events and compressed sources, with source labels
 
 ## Phase 6: ship it
 
