@@ -1,0 +1,265 @@
+<Window x:Class="Cinder.App.Features.Preferences.CustomThemeDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:res="clr-namespace:Cinder.App.Resources"
+        xmlns:theming="clr-namespace:Cinder.App.Theming"
+        Title="{x:Static res:Strings.CustomTheme_EditorTitle}" Width="1260" Height="820"
+        MinWidth="930" MinHeight="590" ResizeMode="CanResize" ShowInTaskbar="False"
+        WindowStartupLocation="CenterOwner" Style="{DynamicResource Window.Dialog}">
+    <Window.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
+        <CollectionViewSource x:Key="ThemeRoles" Source="{Binding AllColors}">
+            <CollectionViewSource.GroupDescriptions>
+                <PropertyGroupDescription PropertyName="Group" />
+            </CollectionViewSource.GroupDescriptions>
+        </CollectionViewSource>
+    </Window.Resources>
+    <DockPanel Margin="{DynamicResource Inset.All.4}">
+        <DockPanel DockPanel.Dock="Top" Margin="{DynamicResource Gap.Bottom.3}">
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                <Button Content="{x:Static res:Strings.CustomTheme_Undo}" Command="{Binding UndoCommand}"
+                        theming:ButtonIcon.Glyph="{DynamicResource Icon.Undo2}" Margin="{DynamicResource Gap.Right.2}" />
+                <Button Content="{x:Static res:Strings.CustomTheme_ResetColors}" Command="{Binding ResetColorsCommand}" />
+            </StackPanel>
+            <StackPanel>
+                <TextBlock Text="{x:Static res:Strings.CustomTheme_EditorTitle}" Style="{DynamicResource Text.Subtitle}" />
+                <TextBlock Text="{x:Static res:Strings.CustomTheme_EditorHint}" Style="{DynamicResource Text.Muted}" TextWrapping="Wrap" />
+            </StackPanel>
+        </DockPanel>
+        <DockPanel DockPanel.Dock="Bottom" Margin="{DynamicResource Gap.Top.3}">
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                <Button x:Name="CancelButton" Content="{x:Static res:Strings.Common_Cancel}" IsCancel="True"
+                        Margin="{DynamicResource Gap.Right.2}" Click="OnCancelClick" />
+                <Button x:Name="ApplyButton" Content="{x:Static res:Strings.CustomTheme_Apply}" Command="{Binding ApplyCommand}"
+                        Style="{DynamicResource Button.Primary}" />
+            </StackPanel>
+            <CheckBox x:Name="PreviewOnApp" Content="{x:Static res:Strings.CustomTheme_PreviewOnApp}"
+                      ToolTip="{x:Static res:Strings.CustomTheme_PreviewAppHint}" VerticalAlignment="Center"
+                      Checked="OnAppPreviewChanged" Unchecked="OnAppPreviewChanged" />
+        </DockPanel>
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="230" />
+                <ColumnDefinition Width="255" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <Border Grid.Column="0" Style="{DynamicResource Border.Pane}" Padding="{DynamicResource Inset.All.2}" theming:RoundedClip.IsEnabled="False"
+                    Margin="{DynamicResource Gap.Right.2}">
+                <DockPanel>
+                    <StackPanel DockPanel.Dock="Top" Margin="{DynamicResource Gap.Bottom.2}">
+                        <Label Target="{Binding ElementName=StarterBox}" Content="{x:Static res:Strings.CustomTheme_StartingColors}" />
+                        <ComboBox x:Name="StarterBox" ItemsSource="{Binding Starters}" SelectedItem="{Binding Starter}" DisplayMemberPath="Label" />
+                    </StackPanel>
+                    <ListBox x:Name="RolesList" ItemsSource="{Binding Source={StaticResource ThemeRoles}}"
+                             IsSynchronizedWithCurrentItem="False" SelectedItem="{Binding SelectedColor, Mode=TwoWay}" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                             AutomationProperties.Name="{x:Static res:Strings.CustomTheme_Palette}">
+                        <ListBox.GroupStyle>
+                            <GroupStyle>
+                                <GroupStyle.HeaderTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Text="{Binding Name}" Style="{DynamicResource Text.Lead}"
+                                                   Margin="{DynamicResource Gap.Top.2}" />
+                                    </DataTemplate>
+                                </GroupStyle.HeaderTemplate>
+                            </GroupStyle>
+                        </ListBox.GroupStyle>
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <DockPanel Margin="{DynamicResource Inset.Vertical.1}">
+                                    <Border DockPanel.Dock="Left" Width="25" Height="25" CornerRadius="{DynamicResource Radius.Small}"
+                                            Background="{Binding Swatch}" BorderBrush="{DynamicResource Brush.Border.Default}"
+                                            BorderThickness="1" Margin="{DynamicResource Gap.Right.2}" />
+                                    <TextBlock DockPanel.Dock="Right" Text="!" Style="{DynamicResource Text.Error}"
+                                               Visibility="{Binding HasIssue, Converter={StaticResource BoolToVisibility}}"
+                                               ToolTip="{x:Static res:Strings.CustomTheme_ContrastIssues}" />
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding Label}" TextWrapping="Wrap" />
+                                        <TextBlock Text="{Binding Hex}" Style="{DynamicResource Text.Caption}" FontFamily="{DynamicResource Font.Code}" />
+                                    </StackPanel>
+                                </DockPanel>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </DockPanel>
+            </Border>
+            <Border Grid.Column="1" Style="{DynamicResource Border.Pane}" Padding="{DynamicResource Inset.All.3}" theming:RoundedClip.IsEnabled="False"
+                    Margin="{DynamicResource Gap.Right.2}">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel>
+                        <TextBlock Text="{Binding SelectedColor.Label}" Style="{DynamicResource Text.Subtitle}" TextWrapping="Wrap" />
+                        <Border Height="36" Background="{Binding SelectedColor.Swatch}" BorderBrush="{DynamicResource Brush.Border.Default}"
+                                BorderThickness="1" CornerRadius="{DynamicResource Radius.Control}" Margin="{DynamicResource Gap.Top.2}" />
+                        <theming:ColorWheel x:Name="Wheel" Height="210" Margin="{DynamicResource Gap.Top.2}"
+                                            AutomationProperties.Name="{x:Static res:Strings.CustomTheme_ColorWheel}" />
+                        <Label Target="{Binding ElementName=HueSlider}" Content="{x:Static res:Strings.CustomTheme_Hue}" />
+                        <Slider x:Name="HueSlider" Minimum="0" Maximum="359.999" ValueChanged="OnSliderChanged" Style="{DynamicResource Slider.ColorChannel}"
+                                SmallChange="1" LargeChange="10" AutomationProperties.Name="{x:Static res:Strings.CustomTheme_Hue}" />
+                        <Label Target="{Binding ElementName=SaturationSlider}" Content="{x:Static res:Strings.CustomTheme_Saturation}" />
+                        <Slider x:Name="SaturationSlider" Minimum="0" Maximum="1" ValueChanged="OnSliderChanged" Style="{DynamicResource Slider.ColorChannel}"
+                                SmallChange="0.01" LargeChange="0.1" AutomationProperties.Name="{x:Static res:Strings.CustomTheme_Saturation}" />
+                        <Label Target="{Binding ElementName=BrightnessSlider}" Content="{x:Static res:Strings.CustomTheme_Brightness}" />
+                        <Slider x:Name="BrightnessSlider" Minimum="0" Maximum="1" ValueChanged="OnSliderChanged" Style="{DynamicResource Slider.ColorChannel}"
+                                SmallChange="0.01" LargeChange="0.1" AutomationProperties.Name="{x:Static res:Strings.CustomTheme_Brightness}" />
+                        <Label Target="{Binding ElementName=HexBox}" Content="{x:Static res:Strings.CustomTheme_Hex}" Margin="{DynamicResource Gap.Top.2}" />
+                        <TextBox x:Name="HexBox" Text="{Binding SelectedColor.Hex, UpdateSourceTrigger=PropertyChanged}"
+                                 Style="{DynamicResource TextBox.Code}" AutomationProperties.Name="{x:Static res:Strings.CustomTheme_Hex}" />
+                        <TextBlock Text="{x:Static res:Strings.CustomTheme_Rgb}" Style="{DynamicResource Text.Caption}" Margin="{DynamicResource Gap.Top.2}" />
+                        <UniformGrid Columns="3">
+                            <StackPanel Margin="{DynamicResource Gap.Right.1}">
+                                <Label Target="{Binding ElementName=RedBox}" Content="{x:Static res:Strings.CustomTheme_R}" />
+                                <TextBox x:Name="RedBox" Style="{DynamicResource TextBox.Code}" TextChanged="OnRgbChanged" AutomationProperties.Name="{x:Static res:Strings.CustomTheme_Red}" />
+                            </StackPanel>
+                            <StackPanel Margin="{DynamicResource Gap.Right.1}">
+                                <Label Target="{Binding ElementName=GreenBox}" Content="{x:Static res:Strings.CustomTheme_G}" />
+                                <TextBox x:Name="GreenBox" Style="{DynamicResource TextBox.Code}" TextChanged="OnRgbChanged" AutomationProperties.Name="{x:Static res:Strings.CustomTheme_Green}" />
+                            </StackPanel>
+                            <StackPanel>
+                                <Label Target="{Binding ElementName=BlueBox}" Content="{x:Static res:Strings.CustomTheme_B}" />
+                                <TextBox x:Name="BlueBox" Style="{DynamicResource TextBox.Code}" TextChanged="OnRgbChanged" AutomationProperties.Name="{x:Static res:Strings.CustomTheme_Blue}" />
+                            </StackPanel>
+                        </UniformGrid>
+                        <TextBlock x:Name="RgbError" Text="{x:Static res:Strings.CustomTheme_InvalidRgb}" Style="{DynamicResource Text.Error}"
+                                   TextWrapping="Wrap" Visibility="Collapsed" AutomationProperties.LiveSetting="Polite" />
+                        <Button Content="{x:Static res:Strings.CustomTheme_ResetColor}" Command="{Binding ResetSelectedColorCommand}"
+                                Margin="{DynamicResource Gap.Top.3}" />
+                    </StackPanel>
+                </ScrollViewer>
+            </Border>
+            <DockPanel Grid.Column="2">
+                <DockPanel DockPanel.Dock="Top" Margin="{DynamicResource Gap.Bottom.2}">
+                    <CheckBox DockPanel.Dock="Right" IsChecked="{Binding IsComparing}" Content="{x:Static res:Strings.CustomTheme_Compare}" VerticalAlignment="Center" />
+                    <TextBlock Text="{x:Static res:Strings.CustomTheme_PreviewTitle}" Style="{DynamicResource Text.Lead}" VerticalAlignment="Center" />
+                </DockPanel>
+                <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="{DynamicResource Gap.Bottom.2}">
+                    <RadioButton x:Name="AppMode" GroupName="PreviewMode" Content="{x:Static res:Strings.CustomTheme_AppPreview}" Checked="OnPreviewModeChanged" Margin="{DynamicResource Gap.Right.3}" />
+                    <RadioButton x:Name="LogMode" GroupName="PreviewMode" Content="{x:Static res:Strings.CustomTheme_LogPreview}" Checked="OnPreviewModeChanged" Margin="{DynamicResource Gap.Right.3}" />
+                    <RadioButton x:Name="BothMode" GroupName="PreviewMode" Content="{x:Static res:Strings.CustomTheme_Both}" Checked="OnPreviewModeChanged" IsChecked="True" />
+                </StackPanel>
+                <Border DockPanel.Dock="Bottom" Style="{DynamicResource Border.Pane}" Padding="{DynamicResource Inset.All.3}" Margin="{DynamicResource Gap.Top.2}" theming:RoundedClip.IsEnabled="False">
+                    <StackPanel>
+                        <TextBlock x:Name="SaveError" Text="{Binding SaveError}" Style="{DynamicResource Text.Error}"
+                                   Visibility="Collapsed" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+                        <TextBlock x:Name="CheckStatus" Style="{DynamicResource Text.Lead}" AutomationProperties.LiveSetting="Polite" TextWrapping="Wrap" />
+                        <TextBlock x:Name="PaletteError" Text="{Binding Error}" Style="{DynamicResource Text.Error}" TextWrapping="Wrap" ToolTip="{Binding Error}" />
+                        <Expander x:Name="ContrastDetails" Header="{x:Static res:Strings.CustomTheme_ContrastDetails}">
+                            <ScrollViewer MaxHeight="110" VerticalScrollBarVisibility="Auto">
+                                <ItemsControl ItemsSource="{Binding Issues}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate><TextBlock Text="{Binding}" TextWrapping="Wrap" Style="{DynamicResource Text.Caption}" /></DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </ScrollViewer>
+                        </Expander>
+                    </StackPanel>
+                </Border>
+                <Grid x:Name="PreviewScope" TextElement.Foreground="{DynamicResource Brush.Text.Primary}">
+                    <Grid.RowDefinitions>
+                        <RowDefinition x:Name="AppRow" Height="*" />
+                        <RowDefinition x:Name="LogRow" Height="*" />
+                    </Grid.RowDefinitions>
+                    <Border x:Name="AppPreviewFrame" Grid.Row="0" Style="{DynamicResource Border.Pane}"
+                            Background="{DynamicResource Brush.Surface.Window}" Tag="Brush.Surface.Window" BorderThickness="1"
+                            Padding="{DynamicResource Inset.All.2}" Margin="{DynamicResource Gap.Bottom.2}" PreviewMouseDown="OnSampleClick" theming:RoundedClip.IsEnabled="False">
+                        <ScrollViewer VerticalScrollBarVisibility="Auto">
+                            <DockPanel>
+                                <Border DockPanel.Dock="Top" Background="{DynamicResource Brush.Surface.Overlay}" Tag="Brush.Surface.Overlay"
+                                        CornerRadius="{DynamicResource Radius.Small}" Padding="{DynamicResource Inset.All.1}" Margin="{DynamicResource Gap.Bottom.1}">
+                                    <DockPanel>
+                                        <TextBlock Text="{x:Static res:Strings.App_Name}" Style="{DynamicResource Text.Lead}"
+                                                   Tag="Brush.Text.Primary" Foreground="{DynamicResource Brush.Text.Primary}" />
+                                        <TextBlock Text="{x:Static res:Strings.CustomTheme_File}" Tag="Brush.Text.Muted"
+                                                   Style="{DynamicResource Text.Caption}" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                                    </DockPanel>
+                                </Border>
+                                <Border x:Name="PreviewActivity" DockPanel.Dock="Top" Tag="Brush.Flame" Height="5"
+                                        Background="{DynamicResource Brush.Flame}" Margin="{DynamicResource Gap.Bottom.1}" />
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="128" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <Border Tag="Brush.Surface.Panel" Background="{DynamicResource Brush.Surface.Panel}"
+                                            CornerRadius="{DynamicResource Radius.Panel}" Padding="{DynamicResource Inset.All.1}"
+                                            Margin="{DynamicResource Gap.Right.2}">
+                                        <StackPanel>
+                                            <TextBlock Text="{x:Static res:Strings.Log_RecentFiles}" Tag="Brush.Text.Primary"
+                                                       Style="{DynamicResource Text.Lead}" Margin="{DynamicResource Gap.Bottom.1}" />
+                                            <Border Tag="Brush.Accent" CornerRadius="{DynamicResource Radius.Small}"
+                                                    Background="{DynamicResource Brush.Surface.Selection}" Padding="{DynamicResource Inset.All.1}">
+                                                <TextBlock Text="{x:Static res:Strings.CustomTheme_File}" Foreground="{DynamicResource Brush.Accent.Text}" />
+                                            </Border>
+                                            <TextBlock Text="{x:Static res:Strings.CustomTheme_SecondFile}" Tag="Brush.Text.Muted"
+                                                       Style="{DynamicResource Text.Muted}" Margin="{DynamicResource Inset.All.1}" />
+                                        </StackPanel>
+                                    </Border>
+                                    <Border Grid.Column="1" Tag="Brush.Surface.Panel" Background="{DynamicResource Brush.Surface.Panel}"
+                                            CornerRadius="{DynamicResource Radius.Panel}" Padding="{DynamicResource Inset.All.1}">
+                                        <StackPanel>
+                                            <DockPanel Margin="{DynamicResource Gap.Bottom.1}">
+                                                <Button DockPanel.Dock="Right" Content="{x:Static res:Strings.Search_Find}" Tag="Brush.Text.Primary"
+                                                        Focusable="False" Margin="{DynamicResource Gap.Left.2}" />
+                                                <Border BorderBrush="{DynamicResource Brush.Border.Default}" BorderThickness="1" Tag="Brush.Border.Default"
+                                                        CornerRadius="{DynamicResource Radius.Control}" Padding="{DynamicResource Inset.All.1}">
+                                                    <TextBlock Text="{x:Static res:Strings.CustomTheme_Query}" />
+                                                </Border>
+                                            </DockPanel>
+                                            <TextBlock Text="{x:Static res:Strings.CustomTheme_Result}" Tag="Brush.Text.Muted"
+                                                       Style="{DynamicResource Text.Caption}" Margin="{DynamicResource Gap.Bottom.1}" />
+                                            <TextBlock Text="{x:Static res:Strings.CustomTheme_Retry}" Tag="Brush.Status.Warning"
+                                                       Foreground="{DynamicResource Brush.Status.Warning}" />
+                                            <TextBlock Text="{x:Static res:Strings.CustomTheme_Failed}" Tag="Brush.Status.Error"
+                                                       Foreground="{DynamicResource Brush.Status.Error}" />
+                                        </StackPanel>
+                                    </Border>
+                                </Grid>
+                            </DockPanel>
+                        </ScrollViewer>
+                    </Border>
+                    <Border x:Name="LogPreviewFrame" Grid.Row="1" Style="{DynamicResource Border.Pane}" BorderThickness="1"
+                            Tag="Brush.Surface.Panel" PreviewMouseDown="OnSampleClick"
+                            theming:RoundedClip.IsEnabled="False" Padding="{DynamicResource Inset.All.3}">
+                        <ScrollViewer VerticalScrollBarVisibility="Auto">
+                            <StackPanel>
+                                <TextBlock Text="{x:Static res:Strings.CustomTheme_File}" Style="{DynamicResource Text.Lead}"
+                                           Tag="Brush.Text.Primary" Margin="{DynamicResource Gap.Bottom.2}" />
+                                <StackPanel TextElement.FontFamily="{DynamicResource Font.Code}" TextElement.FontSize="{DynamicResource FontSize.Code}">
+                                    <TextBlock TextWrapping="Wrap" Margin="{DynamicResource Gap.Bottom.1}">
+                                        <Run Tag="Brush.Text.Muted" Foreground="{DynamicResource Brush.Text.Muted}" Text="{x:Static res:Strings.CustomTheme_Time}" />
+                                        <Run Tag="Brush.Status.Info" Foreground="{DynamicResource Brush.Status.Info}" Text="{x:Static res:Strings.Level_Info}" />
+                                        <Run Tag="Brush.Text.Primary" Text="{x:Static res:Strings.CustomTheme_Started}" />
+                                    </TextBlock>
+                                    <TextBlock TextWrapping="Wrap" Margin="{DynamicResource Gap.Bottom.1}">
+                                        <Run Tag="Brush.Text.Muted" Foreground="{DynamicResource Brush.Text.Muted}" Text="{x:Static res:Strings.CustomTheme_TimeNext}" />
+                                        <Run Tag="Brush.Status.Warning" Foreground="{DynamicResource Brush.Status.Warning}" Text="{x:Static res:Strings.Level_Warning}" />
+                                        <Run Tag="Brush.Text.Primary" Text="{x:Static res:Strings.CustomTheme_Retry}" />
+                                    </TextBlock>
+                                    <TextBlock TextWrapping="Wrap" Margin="{DynamicResource Gap.Bottom.1}">
+                                        <Run Tag="Brush.Text.Muted" Foreground="{DynamicResource Brush.Text.Muted}" Text="{x:Static res:Strings.CustomTheme_TimeLast}" />
+                                        <Run Tag="Brush.Status.Error" Foreground="{DynamicResource Brush.Status.Error}" Text="{x:Static res:Strings.Level_Error}" />
+                                        <Run Tag="Brush.Text.Primary" Text="{x:Static res:Strings.CustomTheme_Failed}" />
+                                    </TextBlock>
+                                    <TextBlock Text="{x:Static res:Strings.CustomTheme_Ready}" Tag="Brush.Status.Success"
+                                               Foreground="{DynamicResource Brush.Status.Success}" />
+                                </StackPanel>
+                                <TextBlock Text="{x:Static res:Strings.CustomTheme_Sample}" Tag="Brush.Text.Primary"
+                                           Style="{DynamicResource Text.Lead}" Margin="{DynamicResource Gap.Top.3}" />
+                                <TextBlock FontFamily="{DynamicResource Font.Code}" FontSize="{DynamicResource FontSize.Code}"
+                                           TextWrapping="Wrap" Margin="{DynamicResource Gap.Top.2}">
+                                    <Run x:Name="SampleKeyword" Tag="Brush.Syntax.Keyword" Foreground="{DynamicResource Brush.Syntax.Keyword}" Text="{x:Static res:Strings.CustomTheme_SampleKeyword}" />
+                                    <Run Tag="Brush.Syntax.Function" Foreground="{DynamicResource Brush.Syntax.Function}" Text="{x:Static res:Strings.CustomTheme_SampleFunction}" />
+                                    <Run Tag="Brush.Syntax.Parameter" Foreground="{DynamicResource Brush.Syntax.Parameter}" Text="{x:Static res:Strings.CustomTheme_SampleParameter}" />
+                                    <Run Tag="Brush.Syntax.Operator" Foreground="{DynamicResource Brush.Syntax.Operator}" Text="{x:Static res:Strings.CustomTheme_SampleOperator}" />
+                                    <Run x:Name="SampleString" Tag="Brush.Syntax.String" Foreground="{DynamicResource Brush.Syntax.String}" Text="{x:Static res:Strings.CustomTheme_SampleString}" />
+                                    <Run Tag="Brush.Syntax.Type" Foreground="{DynamicResource Brush.Syntax.Type}" Text="{x:Static res:Strings.CustomTheme_SampleType}" />
+                                    <Run Tag="Brush.Syntax.Number" Foreground="{DynamicResource Brush.Syntax.Number}" Text="{x:Static res:Strings.CustomTheme_SampleNumber}" />
+                                    <Run Tag="Brush.Syntax.Error" Foreground="{DynamicResource Brush.Syntax.Error}" Text="{x:Static res:Strings.CustomTheme_SampleError}" />
+                                    <Run Tag="Brush.Syntax.Comment" Foreground="{DynamicResource Brush.Syntax.Comment}" Text="{x:Static res:Strings.CustomTheme_SampleComment}" />
+                                </TextBlock>
+                            </StackPanel>
+                        </ScrollViewer>
+                    </Border>
+                </Grid>
+            </DockPanel>
+        </Grid>
+    </DockPanel>
+</Window>

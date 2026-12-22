@@ -39,7 +39,12 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         _recentFilesStore = recentFilesStore;
         _annotationStore = annotationStore;
         RecentFiles = new(recentFilesStore.Load());
-        Commands = new Dictionary<string, ICommand> { ["file.open"] = OpenFileCommand, ["log.find"] = FindCommand };
+        Commands = new Dictionary<string, ICommand>
+        {
+            ["file.open"] = OpenFileCommand,
+            ["log.find"] = FindCommand,
+            ["app.preferences"] = PreferencesCommand,
+        };
     }
 
     [RelayCommand(AllowConcurrentExecutions = true)]
@@ -51,6 +56,9 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
 
     [RelayCommand(AllowConcurrentExecutions = true)]
     private Task OpenRecentAsync(string? path) => path is null ? Task.CompletedTask : OpenPathAsync(path);
+
+    [RelayCommand]
+    private void Preferences() => _dialogs.ShowPreferences();
 
     private bool CanFind() => Document is not null;
 

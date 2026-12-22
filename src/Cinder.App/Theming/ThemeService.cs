@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Media;
+using Cinder.DesignTokens;
 
 namespace Cinder.App.Theming;
 
@@ -99,11 +100,12 @@ public enum AppTheme
 public interface IThemeService
 {
     AppTheme Current { get; }
+    CustomThemeColors? CurrentCustom { get; }
 
     // Raised after a different theme is applied.
     event EventHandler? Changed;
 
-    void Apply(AppTheme theme);
+    void Apply(AppTheme theme, CustomThemeColors? custom = null);
 }
 
 // Swaps the palette dictionary in the application resources. Everything that uses a palette key
@@ -112,6 +114,7 @@ public sealed class ThemeService : IThemeService
 {
     private readonly ResourceDictionary _resources;
     private ResourceDictionary _palette;
+    private CustomThemeColors? _custom;
 
     // The theme the app starts in (docs/theme.md, section 3). App.xaml merges its palette.
     public const AppTheme Default = AppTheme.Forge;
@@ -135,25 +138,36 @@ public sealed class ThemeService : IThemeService
     }
 
     public AppTheme Current { get; private set; }
+    public CustomThemeColors? CurrentCustom => _custom;
 
     public event EventHandler? Changed;
 
-    // Environment variable that picks the theme at startup, for development until Preferences exist.
+    // Environment variable that picks the theme at startup without changing saved preferences.
     public const string PreviewVariable = "CINDER_THEME";
 
-    // The theme named by text such as "forge" (any case), or null if it names none.
+    // The theme named by text such as "merlot" (any case), or null if it names none.
     public static AppTheme? Parse(string? name) =>
         Enum.GetValues<AppTheme>().Cast<AppTheme?>()
             .FirstOrDefault(theme => string.Equals(theme.ToString(), name?.Trim(), StringComparison.OrdinalIgnoreCase));
 
-    public void Apply(AppTheme theme)
+    public void Apply(AppTheme theme, CustomThemeColors? custom = null)
     {
-        if (theme == Current)
+        if (theme == Current && custom == _custom)
             return;
 
-        var palette = ThemePalettes.Load(theme);
+        ResourceDictionary? palette = null;
+        if (custom?.Derive() is { } derived && !ContrastRules.Check("Custom", derived).Any())
+            palette = PaletteResources.Create(derived);
+        else
+            custom = null;
+
+        if (theme == Current && custom == _custom)
+            return;
+
+        palette ??= ThemePalettes.Load(theme);
         _resources.MergedDictionaries[_resources.MergedDictionaries.IndexOf(_palette)] = palette;
         _palette = palette;
+        _custom = custom;
         Current = theme;
         UpdateFlameBrush(palette);
         Changed?.Invoke(this, EventArgs.Empty);
@@ -165,11 +179,7 @@ public sealed class ThemeService : IThemeService
             && palette["Color.Flame.Mid"] is Color mid
             && palette["Color.Flame.End"] is Color end)
         {
-            var brush = new LinearGradientBrush(
-                new GradientStopCollection { new(start, 0), new(mid, 0.5), new(end, 1) },
-                new Point(0, 0), new Point(1, 0));
-            brush.Freeze();
-            _resources["Brush.Flame"] = brush;
+            _resources["Brush.Flame"] = PaletteResources.FlameBrush(start, mid, end);
         }
     }
 }

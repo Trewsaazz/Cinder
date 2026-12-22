@@ -1,4 +1,5 @@
 using System.Windows;
+using Cinder.App.Features.Preferences;
 using Cinder.App.Interop;
 using Cinder.App.Theming;
 
@@ -6,6 +7,16 @@ namespace Cinder.App;
 
 public partial class App : Application
 {
+    private WindowsThemeMonitor? _monitor;
+    internal SettingsStore Settings { get; } = new();
+    internal IThemeService Themes { get; private set; } = null!;
+
+    protected override void OnExit(ExitEventArgs e)
+    {
+        _monitor?.Dispose();
+        base.OnExit(e);
+    }
+
     protected override async void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
@@ -19,9 +30,12 @@ public partial class App : Application
             return;
         }
 
-        var theme = new ThemeService(Resources);
+        Themes = new ThemeService(Resources);
+        Settings.Current.Apply(Themes, WindowsThemeMonitor.ReadLightMode);
+        Settings.Changed += (_, _) => Settings.Current.Apply(Themes, WindowsThemeMonitor.ReadLightMode);
+        _monitor = new WindowsThemeMonitor(Dispatcher, () => Settings.Current, Themes);
         if (ThemeService.Parse(Environment.GetEnvironmentVariable(ThemeService.PreviewVariable)) is { } preview)
-            theme.Apply(preview);
+            Themes.Apply(preview);
 
         var window = new MainWindow();
         MainWindow = window;

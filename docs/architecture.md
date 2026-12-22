@@ -135,9 +135,18 @@ hand-written because its font families are pack URIs; fonts are in `third_party/
 for the UI, JetBrains Mono for code). How a palette is derived from its seven seed colours, and the
 contrast checks, are in [theme.md](theme.md#4-palettes).
 
-Left out of FireStudio's theming, to add when a feature needs them: the data grid, SQL editor, query
-builder and object-icon styles, AvalonDock docking, the custom-theme editor, Windows light/dark
-following, and the Preferences-driven appearance settings.
+File > Preferences (`Ctrl+,`) opens the Appearance picker. `Features/Preferences` groups 29
+built-in swatches and owns the custom theme editor. `SettingsStore` atomically saves the last
+built-in, one custom theme and the active mode to `%LOCALAPPDATA%\Cinder\settings.json`.
+The app applies saved preferences at startup, then any valid `CINDER_THEME` override without saving
+it. While Windows following is enabled, `WindowsThemeMonitor` dispatches app-mode changes to the UI
+thread and selects Forge or Ignition. Turning it off restores the previous choice.
+
+`CustomThemeColors` uses the embedded tokens and the shared palette library to keep a starter's
+hand-tuned overrides until a seed edit affects them. Local samples use a scoped resource dictionary.
+The app accepts a draft only after colour parsing and contrast checks pass. Closing the editor
+restores the original palette unless Apply saved the new one. The FireStudio controls and editor
+are adapted under the [included FireStudio notice and licence](../third_party/FireStudio/LICENSE).
 
 ## Testing
 
@@ -147,6 +156,8 @@ following, and the Preferences-driven appearance settings.
 - `Theming/ThemeRulesTests`: no colour, font or spacing literals in views; only existing resource keys.
 - `Theming/ThemeServiceTests`, `CoreInteropTests` (the Rust DLL loads and reports the expected version),
   and `Snapshots/ScreenSnapshots` (see [snapshots.md](snapshots.md)).
+- `Features/Preferences` tests cover starter fidelity, Windows mode, settings failures, theme switching
+  with an open log, picker and editor interaction, live preview rollback and persisted overrides.
 - Log viewer tests cover opening, recent files, indexing/cancellation, virtual page navigation and
   the WPF entry points. Interop tests use temporary logs to verify native reads and the line index.
 - Encoding and long-line tests cover automatic and manual formats, character-aligned slices, and

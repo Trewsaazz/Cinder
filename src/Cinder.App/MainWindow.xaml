@@ -16,12 +16,16 @@
     <Window.InputBindings>
         <KeyBinding Key="O" Modifiers="Control" Command="{Binding Commands[file.open]}" />
         <KeyBinding Key="F" Modifiers="Control" Command="{Binding Commands[log.find]}" />
+        <KeyBinding Key="OemComma" Modifiers="Control" Command="{Binding Commands[app.preferences]}" />
     </Window.InputBindings>
     <DockPanel Margin="{DynamicResource Inset.All.2}">
         <Menu DockPanel.Dock="Top" Margin="{DynamicResource Gap.Bottom.2}">
             <MenuItem Header="{x:Static res:Strings.Log_FileMenu}">
                 <MenuItem Header="{x:Static res:Strings.Log_Open}" InputGestureText="{x:Static res:Strings.Log_OpenShortcut}"
                           Command="{Binding Commands[file.open]}" />
+                <Separator />
+                <MenuItem Header="{x:Static res:Strings.Preferences_Open}" InputGestureText="{x:Static res:Strings.Preferences_Shortcut}"
+                          Command="{Binding Commands[app.preferences]}" />
             </MenuItem>
         </Menu>
         <Border DockPanel.Dock="Left" Width="240" Margin="{DynamicResource Gap.Right.2}"

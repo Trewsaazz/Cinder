@@ -10,6 +10,7 @@ using Cinder.App.Features.LogViewer;
 using Cinder.App.Features.Search;
 using Cinder.App.Features.Annotations;
 using Cinder.App.Features.Timeline;
+using Cinder.App.Features.Preferences;
 
 namespace Cinder.App.Tests.Snapshots;
 
@@ -55,6 +56,41 @@ public class ScreenSnapshots
     [Theory]
     [MemberData(nameof(Themes))]
     public void MainWindow_Follow(AppTheme theme) => RenderMainWindow(theme, "main-window-follow");
+
+    [Theory]
+    [MemberData(nameof(Themes))]
+    public void Preferences_Appearance(AppTheme theme) => RenderPreferences(theme, false);
+
+    [Theory]
+    [MemberData(nameof(Themes))]
+    public void Preferences_ThemeEditor(AppTheme theme) => RenderPreferences(theme, true);
+
+    private static void RenderPreferences(AppTheme theme, bool editor) => Sta.Run(() =>
+    {
+        using var errors = new BindingErrors();
+        using var motion = MotionSettings.Current.OverrideForTest(false);
+        var directory = Directory.CreateTempSubdirectory("cinder-appearance-");
+        try
+        {
+            var store = new SettingsStore(Path.Combine(directory.FullName, "settings.json"));
+            Assert.True(store.TrySave(new AppSettings(theme)));
+            var themes = new ThemeService(new ResourceDictionary());
+            themes.Apply(theme);
+            Window window = editor ? new CustomThemeDialog(new CustomThemeViewModel(store), themes)
+                : new PreferencesDialog(new PreferencesViewModel(store), themes);
+            window.ShowActivated = false;
+            window.Left = window.Top = -10000;
+            ThemeHost.Apply(window.Resources, theme);
+            try
+            {
+                window.Show();
+                Snapshot.RenderWindow(window, theme, editor ? "theme-editor" : "appearance");
+                Assert.Empty(errors.Messages);
+            }
+            finally { window.Close(); }
+        }
+        finally { directory.Delete(recursive: true); }
+    });
 
     private static void RenderMainWindow(AppTheme theme, string screen) => Sta.Run(() =>
     {

@@ -4,6 +4,8 @@ A fast Windows viewer for very large log files. Cinder opens a read-only local l
 lines in the background and displays a virtual line view with scrolling and jump to line. It supports
 UTF-8, UTF-16 and Windows-1252, has been benchmarked on a 10 GiB file, and supports literal and
 regular expression search with incremental results and match highlighting.
+Open **File > Preferences** (`Ctrl+,`) to pick one of 29 FireStudio themes, follow Windows
+light or dark mode, or create a custom theme with live preview.
 See [docs/README.md](docs/README.md) for the docs and
 [docs/roadmap.md](docs/roadmap.md) for what is next.
 
