@@ -12,6 +12,7 @@ mod line_index;
 mod search;
 mod search_text;
 mod text_format;
+mod timestamp;
 
 use file_session::{FileSession, LineSlice};
 use line_index::IndexProgress;
@@ -20,9 +21,10 @@ use std::cell::RefCell;
 use std::panic::{UnwindSafe, catch_unwind};
 use std::{path::Path, ptr, slice, str};
 use text_format::{FormatInfo, FormatOptions};
+use timestamp::{TimestampCursor, TimestampProgress, TimestampRecord};
 
 /// Bumped on every change to the C API that the app must know about. The app refuses to start on a mismatch.
-pub const ABI_VERSION: u32 = 7;
+pub const ABI_VERSION: u32 = 8;
 
 const OK: i32 = 0;
 const INVALID_ARGUMENT: i32 = 1;
@@ -167,6 +169,31 @@ pub unsafe extern "C" fn cinder_session_free(session: *mut FileSession) {
     })
 }
 
+/// Poll the original path and extend the current snapshot when it has only appended.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn cinder_session_refresh(
+    session: *const FileSession,
+    change: *mut u32,
+    length: *mut u64,
+) -> i32 {
+    call(|| {
+        if session.is_null() || change.is_null() || length.is_null() {
+            return fail(INVALID_ARGUMENT, "Invalid file refresh output");
+        }
+        let session = unsafe { &*session };
+        match session.refresh() {
+            Ok(value) => {
+                unsafe {
+                    *change = value as u32;
+                    *length = session.length();
+                }
+                OK
+            }
+            Err(error) => fail(IO_ERROR, error),
+        }
+    })
+}
+
 /// Index one bounded chunk. Call repeatedly until `complete` is nonzero, stopping between calls to cancel.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn cinder_session_index_next(
@@ -224,6 +251,74 @@ pub unsafe extern "C" fn cinder_session_read_line(
             Err(error) => fail(IO_ERROR, error),
         }
     })
+}
+
+/// Open a bounded scanner for timestamped lines in the current snapshot.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn cinder_timestamp_new(
+    session: *const FileSession,
+    output: *mut *mut TimestampCursor,
+) -> i32 {
+    call(|| {
+        if session.is_null() || output.is_null() {
+            return fail(INVALID_ARGUMENT, "Invalid timestamp session or output");
+        }
+        unsafe {
+            *output = ptr::null_mut();
+        }
+        match TimestampCursor::new(unsafe { &*session }) {
+            Ok(cursor) => {
+                unsafe {
+                    *output = Box::into_raw(Box::new(cursor));
+                }
+                OK
+            }
+            Err(error) => fail(IO_ERROR, error),
+        }
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn cinder_timestamp_step(
+    session: *const FileSession,
+    cursor: *const TimestampCursor,
+    buffer: *mut TimestampRecord,
+    capacity: usize,
+    progress: *mut TimestampProgress,
+    written: *mut usize,
+) -> i32 {
+    call(|| {
+        if session.is_null()
+            || cursor.is_null()
+            || buffer.is_null()
+            || progress.is_null()
+            || written.is_null()
+            || capacity == 0
+            || capacity > 512
+        {
+            return fail(INVALID_ARGUMENT, "Invalid timestamp page buffer");
+        }
+        let records = unsafe { slice::from_raw_parts_mut(buffer, capacity) };
+        match unsafe { &*cursor }.step(unsafe { &*session }, records) {
+            Ok((value, count)) => {
+                unsafe {
+                    *progress = value;
+                    *written = count;
+                }
+                OK
+            }
+            Err(error) => fail(IO_ERROR, error),
+        }
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn cinder_timestamp_free(cursor: *mut TimestampCursor) {
+    guard((), || {
+        if !cursor.is_null() {
+            drop(unsafe { Box::from_raw(cursor) });
+        }
+    });
 }
 
 /// Create a search cursor for an open file snapshot. Flags are case-sensitive (1), whole-word
@@ -415,6 +510,87 @@ pub unsafe extern "C" fn cinder_search_free(search: *mut SearchCursor) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn timestamp_and_refresh_exports_keep_scan_snapshots_bounded() {
+        use std::io::Write;
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("timestamps.log");
+        std::fs::write(&path, b"2026-03-01 10:00:00 first\n").unwrap();
+        let utf8 = path.to_str().unwrap().as_bytes();
+        let mut file = ptr::null_mut();
+        let mut length = 0;
+        let mut format = FormatInfo::default();
+        let mut cursor = ptr::null_mut();
+        let mut progress = TimestampProgress::default();
+        let mut page = [TimestampRecord::default(); 2];
+        let mut written = 0;
+        unsafe {
+            assert_eq!(
+                cinder_session_open(
+                    utf8.as_ptr(),
+                    utf8.len(),
+                    0,
+                    0,
+                    &mut file,
+                    &mut length,
+                    &mut format
+                ),
+                OK
+            );
+            assert_eq!(cinder_timestamp_new(file, &mut cursor), OK);
+            assert_eq!(
+                cinder_timestamp_step(
+                    file,
+                    cursor,
+                    page.as_mut_ptr(),
+                    page.len(),
+                    &mut progress,
+                    &mut written
+                ),
+                OK
+            );
+            assert_eq!(written, 1);
+            assert_eq!(page[0].line, 0);
+            let mut writer = std::fs::OpenOptions::new()
+                .append(true)
+                .open(&path)
+                .unwrap();
+            writer.write_all(b"2026-03-01 10:01:00 second\n").unwrap();
+            writer.flush().unwrap();
+            let mut change = 0;
+            assert_eq!(cinder_session_refresh(file, &mut change, &mut length), OK);
+            assert_eq!(change, 1);
+            assert_eq!(
+                cinder_timestamp_step(
+                    file,
+                    cursor,
+                    page.as_mut_ptr(),
+                    page.len(),
+                    &mut progress,
+                    &mut written
+                ),
+                IO_ERROR
+            );
+            cinder_timestamp_free(cursor);
+            assert_eq!(cinder_timestamp_new(file, &mut cursor), OK);
+            assert_eq!(
+                cinder_timestamp_step(
+                    file,
+                    cursor,
+                    page.as_mut_ptr(),
+                    page.len(),
+                    &mut progress,
+                    &mut written
+                ),
+                OK
+            );
+            assert_eq!(written, 2);
+            assert_eq!(page[1].line, 1);
+            cinder_timestamp_free(cursor);
+            cinder_session_free(file);
+        }
+    }
 
     #[test]
     fn abi_version_is_the_constant() {

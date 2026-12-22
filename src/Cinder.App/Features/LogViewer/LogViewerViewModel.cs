@@ -5,6 +5,7 @@ using Cinder.App.Resources;
 using Cinder.App.Features.Search;
 using Cinder.App.Features.Filters;
 using Cinder.App.Features.Annotations;
+using Cinder.App.Features.Timeline;
 using System.Diagnostics;
 
 namespace Cinder.App.Features.LogViewer;
@@ -19,13 +20,15 @@ internal sealed partial class LogViewerViewModel : ObservableObject, IDisposable
     private bool _disposed;
     private readonly Func<LogFormatOptions, Task>? _applyFormat;
 
-    public LogViewerViewModel(string path, ILogSession session, string preview, Func<LogFormatOptions, Task>? applyFormat = null, AnnotationStore? annotationStore = null)
+    public LogViewerViewModel(string path, ILogSession session, string preview, Func<LogFormatOptions, Task>? applyFormat = null, AnnotationStore? annotationStore = null, Func<LogViewerViewModel, CancellationToken, Task<bool>>? reopen = null)
     {
         Path = path;
         _session = session;
         _applyFormat = applyFormat;
-        Filter = new FilterViewModel(session, () => Progress.LineCount, RefreshFilterAsync, () => { if (!Progress.IsComplete && !IsIndexing) _ = IndexAsync(); });
-        Search = new SearchViewModel(session, NavigateToMatchAsync);
+        _reopen = reopen;
+        Filter = new FilterViewModel(session, () => Progress.LineCount, RefreshFilterAsync, () => { if (!Progress.IsComplete && !IsIndexing) _ = IndexAsync(); }, PauseFollow);
+        Timeline = new TimelineViewModel(session, NavigateOriginalAsync, PauseFollow);
+        Search = new SearchViewModel(session, NavigateToMatchAsync, PauseFollow);
         Annotations = new AnnotationViewModel(path, annotationStore, NavigateOriginalAsync, RefreshAnnotations);
         Search.MatchesChanged += (_, _) => RefreshHighlights();
         EncodingChoice = session.Options.Encoding;
@@ -34,7 +37,9 @@ internal sealed partial class LogViewerViewModel : ObservableObject, IDisposable
     }
 
     public string Path { get; }
+    public LogFormatOptions OpenOptions => _session.Options;
     public SearchViewModel Search { get; }
+    public TimelineViewModel Timeline { get; }
     public FilterViewModel Filter { get; }
     public AnnotationViewModel Annotations { get; }
     public event EventHandler? SearchMatchNavigated;
@@ -139,6 +144,7 @@ internal sealed partial class LogViewerViewModel : ObservableObject, IDisposable
 
     private async Task NavigateToMatchAsync(SearchMatch match, CancellationToken token)
     {
+        PauseFollow();
         if (match.LineNumber > Progress.LineCount && !IsIndexing && !Progress.IsComplete)
             _ = IndexAsync();
         while (match.LineNumber > Progress.LineCount && IsIndexing)
@@ -175,6 +181,7 @@ internal sealed partial class LogViewerViewModel : ObservableObject, IDisposable
         using var operation = new CancellationTokenSource();
         _indexing = operation;
         IsIndexing = true;
+        IndexError = null;
         IndexStatus = Strings.Log_IndexStarting;
         var timer = Stopwatch.StartNew();
         IndexProgress progress;
@@ -188,7 +195,8 @@ internal sealed partial class LogViewerViewModel : ObservableObject, IDisposable
                 {
                     Progress = progress;
                     IndexStatus = string.Format(progress.IsComplete ? Strings.Log_IndexComplete : Strings.Log_IndexProgress, progress.LineCount);
-                    if (Filter.IsActive) await Filter.RefreshAvailableAsync();
+                    if (IsFollowing) await NavigateAsync(MaximumTopLine);
+                    else if (Filter.IsActive) await Filter.RefreshAvailableAsync();
                     else if ((int)Math.Min((ulong)ViewportLineCount, progress.LineCount - Math.Min(TopLine, progress.LineCount)) > VisibleLines.Count)
                         await NavigateAsync(TopLine);
                     timer.Restart();
@@ -213,7 +221,7 @@ internal sealed partial class LogViewerViewModel : ObservableObject, IDisposable
     }
 
     [RelayCommand]
-    private void CancelIndex() => _indexing?.Cancel();
+    private void CancelIndex() { PauseFollow(); _indexing?.Cancel(); }
 
     public Task ResizeViewportAsync(int visibleLines)
     {
@@ -221,11 +229,12 @@ internal sealed partial class LogViewerViewModel : ObservableObject, IDisposable
         if (count == ViewportLineCount)
             return Task.CompletedTask;
         ViewportLineCount = count;
-        return NavigateAsync(TopLine);
+        return NavigateAsync(IsFollowing ? MaximumTopLine : TopLine);
     }
 
     public Task ScrollToAsync(double position)
     {
+        PauseFollow();
         var value = Math.Clamp(position, 0, ScrollMaximum);
         var line = MaximumTopLine <= MaxExactScrollRange
             ? (ulong)Math.Round(value)
@@ -235,6 +244,7 @@ internal sealed partial class LogViewerViewModel : ObservableObject, IDisposable
 
     public Task MoveByAsync(int lines)
     {
+        PauseFollow();
         var position = lines < 0
             ? TopLine - Math.Min(TopLine, (ulong)-(long)lines)
             : TopLine + Math.Min(MaximumTopLine - Math.Min(TopLine, MaximumTopLine), (ulong)lines);
@@ -243,6 +253,7 @@ internal sealed partial class LogViewerViewModel : ObservableObject, IDisposable
 
     public Task ScrollLongLineAsync(double position)
     {
+        PauseFollow();
         var value = Math.Clamp(position, 0, SliceScrollMaximum);
         SliceOffset = MaximumSliceOffset <= MaxExactScrollRange
             ? (ulong)Math.Round(value)
@@ -259,6 +270,7 @@ internal sealed partial class LogViewerViewModel : ObservableObject, IDisposable
     [RelayCommand(AllowConcurrentExecutions = true)]
     private async Task JumpToLineAsync()
     {
+        PauseFollow();
         if (!ulong.TryParse(JumpLine, out var line) || line == 0 || line > Progress.LineCount)
         {
             NavigationError = string.Format(Strings.Log_InvalidLine, Progress.LineCount);
@@ -270,15 +282,19 @@ internal sealed partial class LogViewerViewModel : ObservableObject, IDisposable
     private Task<ulong?> LocateOriginalAsync(ulong line, CancellationToken token) => Filter.IsActive
         ? Filter.LocateAsync(line, token) : Task.FromResult<ulong?>(line - 1);
 
-    public async Task NavigateOriginalAsync(ulong line)
+    public Task NavigateOriginalAsync(ulong line) => NavigateOriginalAsync(line, CancellationToken.None);
+
+    public async Task NavigateOriginalAsync(ulong line, CancellationToken token)
     {
+        PauseFollow();
         try
         {
             if (line > Progress.LineCount && !IsIndexing && !Progress.IsComplete) _ = IndexAsync();
-            while (line > Progress.LineCount && IsIndexing && !_disposed) await Task.Delay(25);
+            while (line > Progress.LineCount && IsIndexing && !_disposed) await Task.Delay(25, token);
             if (_disposed) return;
             if (line == 0 || line > Progress.LineCount) { NavigationError = string.Format(Strings.Log_InvalidLine, Progress.LineCount); return; }
-            var target = await LocateOriginalAsync(line, CancellationToken.None);
+            var target = await LocateOriginalAsync(line, token);
+            token.ThrowIfCancellationRequested();
             if (target is null) { NavigationError = Strings.Filter_LineUnavailable; return; }
             await NavigateAsync(target.Value);
         }
@@ -365,8 +381,10 @@ internal sealed partial class LogViewerViewModel : ObservableObject, IDisposable
     public void Dispose()
     {
         _disposed = true;
+        PauseFollow();
         _highlighting?.Cancel();
         Search.Dispose();
+        Timeline.Dispose();
         Filter.Dispose();
         _indexing?.Cancel();
         _pageLoad?.Cancel();

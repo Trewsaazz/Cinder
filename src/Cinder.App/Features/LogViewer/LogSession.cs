@@ -1,6 +1,7 @@
 using Cinder.App.Interop;
 using Cinder.App.Resources;
 using Cinder.App.Features.Search;
+using Cinder.App.Features.Timeline;
 
 namespace Cinder.App.Features.LogViewer;
 
@@ -9,6 +10,8 @@ internal interface ILogSession : IDisposable
     ulong Length { get; }
     LogFormatOptions Options { get; }
     LogFormatInfo Format { get; }
+    Task<FileChange> RefreshAsync(CancellationToken cancellationToken);
+    Task<ITimestampSession> CreateTimestampAsync(CancellationToken cancellationToken);
     Task<ISearchSession> CreateSearchAsync(string query, SearchOptions options, CancellationToken cancellationToken);
     /// <exception cref="CoreException">The file could not be read.</exception>
     Task<string> ReadPreviewAsync(CancellationToken cancellationToken);
@@ -17,6 +20,8 @@ internal interface ILogSession : IDisposable
     /// <exception cref="CoreException">The requested line is unavailable or reading failed.</exception>
     Task<IReadOnlyList<LogLine>> ReadLinesAsync(ulong start, int count, CancellationToken cancellationToken, ulong byteOffset = 0);
 }
+
+internal enum FileChange : uint { Unchanged, Appended, Replaced, Waiting }
 
 internal readonly record struct IndexProgress(ulong BytesScanned, ulong LineCount, bool IsComplete, DetectedLineEndings DetectedEndings = DetectedLineEndings.None);
 
@@ -53,9 +58,24 @@ internal sealed class LogSession(SessionHandle handle, ulong length, LogFormatOp
 {
     internal const int PreviewBytes = 64 * 1024;
     internal const int LineSliceBytes = 8 * 1024;
-    public ulong Length => length;
+    private ulong _length = length;
+    public ulong Length => Volatile.Read(ref _length);
     public LogFormatOptions Options => options;
     public LogFormatInfo Format => format;
+
+    public Task<FileChange> RefreshAsync(CancellationToken token) => Task.Run(() =>
+    {
+        var (change, updatedLength) = NativeCore.Refresh(handle);
+        Volatile.Write(ref _length, updatedLength);
+        return (FileChange)change;
+    }, token);
+
+    public Task<ITimestampSession> CreateTimestampAsync(CancellationToken token) => Task.Run<ITimestampSession>(() =>
+    {
+        var cursor = NativeCore.NewTimestamp(handle);
+        if (token.IsCancellationRequested) { cursor.Dispose(); token.ThrowIfCancellationRequested(); }
+        return new TimestampSession(handle, cursor);
+    }, token);
 
     public Task<ISearchSession> CreateSearchAsync(string query, SearchOptions searchOptions, CancellationToken cancellationToken) => Task.Run<ISearchSession>(() =>
     {
@@ -72,7 +92,7 @@ internal sealed class LogSession(SessionHandle handle, ulong length, LogFormatOp
     public Task<string> ReadPreviewAsync(CancellationToken cancellationToken) => Task.Run(() =>
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var remaining = length - (ulong)format.BomBytes;
+        var remaining = Length - (ulong)format.BomBytes;
         var buffer = new byte[(int)Math.Min(remaining, PreviewBytes)];
         var count = NativeCore.Read(handle, (ulong)format.BomBytes, buffer);
         cancellationToken.ThrowIfCancellationRequested();

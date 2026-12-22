@@ -25,9 +25,9 @@ public class FilterTests
             Assert.Equal([1UL, 3UL], document.VisibleLines.Select(line => line.Number));
             await document.MoveByAsync(1);
             Assert.Equal([3UL, 5UL], document.VisibleLines.Select(line => line.Number));
-            await document.NavigateOriginalAsync(1);
+            await document.NavigateOriginalAsync(1, token);
             Assert.Equal(1UL, document.VisibleLines[0].Number);
-            await document.NavigateOriginalAsync(2);
+            await document.NavigateOriginalAsync(2, token);
             Assert.Equal(Strings.Filter_LineUnavailable, document.NavigationError);
             document.Filter.Exclude = true;
             document.Filter.MatchCase = true;

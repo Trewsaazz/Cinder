@@ -14,3 +14,4 @@ memchr = "2.8.4"
 memmap2 = "0.9.12"
 regex = "1.13.2"
 tempfile = "3.27.0"
+chrono = { version = "0.4", default-features = false, features = ["std"] }

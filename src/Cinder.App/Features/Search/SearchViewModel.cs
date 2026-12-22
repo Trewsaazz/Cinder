@@ -7,7 +7,7 @@ using System.Diagnostics;
 
 namespace Cinder.App.Features.Search;
 
-internal sealed partial class SearchViewModel(ILogSession file, Func<SearchMatch, CancellationToken, Task> navigate) : ObservableObject, IDisposable
+internal sealed partial class SearchViewModel(ILogSession file, Func<SearchMatch, CancellationToken, Task> navigate, Action? beginInspect = null) : ObservableObject, IDisposable
 {
     private ISearchSession? _search;
     private CancellationTokenSource? _scanning, _pageLoading, _selecting;
@@ -61,6 +61,7 @@ internal sealed partial class SearchViewModel(ILogSession file, Func<SearchMatch
     [RelayCommand]
     public void Show()
     {
+        beginInspect?.Invoke();
         IsVisible = true;
         FocusRequested?.Invoke(this, EventArgs.Empty);
     }
@@ -75,6 +76,7 @@ internal sealed partial class SearchViewModel(ILogSession file, Func<SearchMatch
     private async Task FindAsync()
     {
         if (_disposed) return;
+        beginInspect?.Invoke();
         Reset();
         if (Query.Length == 0) { ErrorMessage = Strings.Search_EnterQuery; return; }
         using var operation = new CancellationTokenSource();
@@ -275,5 +277,6 @@ internal sealed partial class SearchViewModel(ILogSession file, Func<SearchMatch
         MatchesChanged?.Invoke(this, EventArgs.Empty);
     }
 
+    public void Invalidate() => Reset();
     public void Dispose() { _disposed = true; Reset(); }
 }

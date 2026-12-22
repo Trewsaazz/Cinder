@@ -1,6 +1,7 @@
 using Cinder.App.Features.LogViewer;
 using Cinder.App.Shell;
 using Cinder.App.Features.Search;
+using Cinder.App.Features.Timeline;
 
 namespace Cinder.App.Tests.Features.LogViewer;
 
@@ -10,6 +11,11 @@ internal sealed class FakeLogSession(string text = "first\nsecond\n") : ILogSess
     public ulong Length => (ulong)System.Text.Encoding.UTF8.GetByteCount(text);
     public LogFormatOptions Options { get; init; }
     public LogFormatInfo Format { get; init; } = new(LogEncoding.Utf8, DetectedLineEndings.Lf, 0);
+    public Func<CancellationToken, Task<FileChange>>? Refresh { get; set; }
+    public Task<FileChange> RefreshAsync(CancellationToken token) => Refresh?.Invoke(token) ?? Task.FromResult(FileChange.Unchanged);
+    public Func<CancellationToken, Task<ITimestampSession>>? OpenTimestamp { get; set; }
+    public Task<ITimestampSession> CreateTimestampAsync(CancellationToken token) =>
+        OpenTimestamp?.Invoke(token) ?? throw new InvalidOperationException("No fake timestamp cursor configured");
     public Func<string, SearchOptions, CancellationToken, Task<ISearchSession>>? OpenSearch { get; set; }
     public Task<ISearchSession> CreateSearchAsync(string query, SearchOptions options, CancellationToken cancellationToken) =>
         OpenSearch?.Invoke(query, options, cancellationToken) ?? throw new InvalidOperationException("No fake search configured");

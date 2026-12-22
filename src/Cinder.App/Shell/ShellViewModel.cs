@@ -57,12 +57,18 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     [RelayCommand(CanExecute = nameof(CanFind))]
     private void Find() => Document?.Search.Show();
 
-    public async Task OpenPathAsync(string path, LogFormatOptions options = default)
+    public async Task OpenPathAsync(string path, LogFormatOptions options = default) =>
+        await OpenPathCoreAsync(path, options, null, CancellationToken.None);
+
+    private Task<bool> OpenReplacementAsync(LogViewerViewModel document, CancellationToken token) =>
+        OpenPathCoreAsync(document.Path, document.OpenOptions, document, token);
+
+    private async Task<bool> OpenPathCoreAsync(string path, LogFormatOptions options, LogViewerViewModel? replacing, CancellationToken token)
     {
-        if (_disposed)
-            return;
+        if (_disposed || (replacing is not null && (!ReferenceEquals(Document, replacing) || _opening is not null)))
+            return false;
         _opening?.Cancel();
-        using var operation = new CancellationTokenSource();
+        using var operation = CancellationTokenSource.CreateLinkedTokenSource(token);
         _opening = operation;
         IsOpening = true;
         ErrorMessage = null;
@@ -74,8 +80,9 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
             candidate = await _sessions.OpenAsync(path, operation.Token, options);
             var preview = await candidate.ReadPreviewAsync(operation.Token);
             operation.Token.ThrowIfCancellationRequested();
+            if (replacing is not null && !ReferenceEquals(Document, replacing)) return false;
             var previous = Document;
-            opened = new(path, candidate, preview, format => OpenPathAsync(path, format), _annotationStore);
+            opened = new(path, candidate, preview, format => OpenPathAsync(path, format), _annotationStore, OpenReplacementAsync);
             Document = opened;
             candidate = null;
             previous?.Dispose();
@@ -96,8 +103,10 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
                 IsOpening = false;
             }
         }
-        if (opened is not null)
-            await opened.IndexAsync();
+        if (opened is null) return false;
+        if (replacing is not null) opened.StartFollowing(replaced: true);
+        else await opened.IndexAsync();
+        return true;
     }
 
     private void Remember(string path)
