@@ -11,42 +11,51 @@
     </UserControl.Resources>
     <DockPanel>
         <DockPanel DockPanel.Dock="Top" Margin="{DynamicResource Gap.Bottom.3}">
-            <StackPanel DockPanel.Dock="Right" Margin="{DynamicResource Gap.Left.3}">
-                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+            <StackPanel x:Name="HeaderActions" DockPanel.Dock="Right" Margin="{DynamicResource Gap.Left.3}">
+                <WrapPanel x:Name="NavigationActions" HorizontalAlignment="Right">
                     <Button Content="{x:Static res:Strings.Annotation_Title}" Command="{Binding Annotations.ShowCommand}" Style="{DynamicResource Button.Secondary}" Margin="{DynamicResource Gap.Right.3}" />
                     <Button Content="{Binding Filter.ButtonLabel}" Command="{Binding Filter.ShowCommand}" Style="{DynamicResource Button.Secondary}" Margin="{DynamicResource Gap.Right.3}" />
                     <Button Content="{x:Static res:Strings.Search_Find}" Command="{Binding Search.ShowCommand}" Style="{DynamicResource Button.Secondary}"
                             Margin="{DynamicResource Gap.Right.3}" />
-                    <TextBlock Text="{x:Static res:Strings.Log_GoToLine}" VerticalAlignment="Center"
-                               Margin="{DynamicResource Gap.Right.2}" />
-                    <TextBox Width="100" Text="{Binding JumpLine, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding HasIndexedLines}"
-                             AutomationProperties.Name="{x:Static res:Strings.Log_GoToLine}">
-                        <TextBox.InputBindings>
-                            <KeyBinding Key="Enter" Command="{Binding JumpToLineCommand}" />
-                        </TextBox.InputBindings>
-                    </TextBox>
-                    <Button Content="{x:Static res:Strings.Log_Go}" Command="{Binding JumpToLineCommand}"
-                            Style="{DynamicResource Button.Secondary}" Margin="{DynamicResource Gap.Left.2}" IsEnabled="{Binding HasIndexedLines}" />
-                </StackPanel>
-                <TextBlock Text="{Binding NavigationError}" Style="{DynamicResource Text.Error}" TextWrapping="Wrap" />
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="{x:Static res:Strings.Log_GoToLine}" VerticalAlignment="Center"
+                                   Margin="{DynamicResource Gap.Right.2}" />
+                        <TextBox Width="100" Text="{Binding JumpLine, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding HasIndexedLines}"
+                                 AutomationProperties.Name="{x:Static res:Strings.Log_GoToLine}">
+                            <TextBox.InputBindings>
+                                <KeyBinding Key="Enter" Command="{Binding JumpToLineCommand}" />
+                            </TextBox.InputBindings>
+                        </TextBox>
+                        <Button Content="{x:Static res:Strings.Log_Go}" Command="{Binding JumpToLineCommand}"
+                                Style="{DynamicResource Button.Secondary}" Margin="{DynamicResource Gap.Left.2}" IsEnabled="{Binding HasIndexedLines}" />
+                    </StackPanel>
+                </WrapPanel>
+                <TextBlock Text="{Binding NavigationError}" Style="{DynamicResource Text.Error}" TextWrapping="Wrap"
+                           Visibility="{Binding HasNavigationError, Converter={StaticResource IndexVisibility}}" />
             </StackPanel>
             <StackPanel>
                 <TextBlock Text="{Binding Name}" Style="{DynamicResource Text.Title}" TextTrimming="CharacterEllipsis" />
-                <TextBlock Text="{Binding Path}" Style="{DynamicResource Text.Muted}" TextTrimming="CharacterEllipsis" />
+                <TextBlock Text="{Binding Path}" Style="{DynamicResource Text.Muted}" TextTrimming="CharacterEllipsis" ToolTip="{Binding PathDetails}" />
+                <TextBlock Text="{x:Static res:Strings.Log_Snapshot}" Style="{DynamicResource Text.Caption}"
+                           Visibility="{Binding IsSnapshot, Converter={StaticResource IndexVisibility}}" />
             </StackPanel>
         </DockPanel>
-        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="{DynamicResource Gap.Bottom.3}">
-            <TextBlock Text="{x:Static res:Strings.Log_FormatEncoding}" VerticalAlignment="Center" Margin="{DynamicResource Gap.Right.2}" />
-            <ComboBox Width="144" ItemsSource="{Binding EncodingChoices}" DisplayMemberPath="Label" SelectedValuePath="Value"
-                      SelectedValue="{Binding EncodingChoice}" AutomationProperties.Name="{x:Static res:Strings.Log_FormatEncoding}" />
-            <TextBlock Text="{x:Static res:Strings.Log_FormatLineEndings}" VerticalAlignment="Center" Margin="{DynamicResource Inset.Horizontal.3}" />
-            <ComboBox Width="100" ItemsSource="{Binding LineModeChoices}" DisplayMemberPath="Label" SelectedValuePath="Value"
-                      SelectedValue="{Binding LineModeChoice}" AutomationProperties.Name="{x:Static res:Strings.Log_FormatLineEndings}" />
-            <Button Content="{x:Static res:Strings.Log_FormatApply}" Command="{Binding ApplyFormatCommand}"
-                    Style="{DynamicResource Button.Secondary}" Margin="{DynamicResource Gap.Left.2}" />
+        <WrapPanel DockPanel.Dock="Top" Margin="{DynamicResource Gap.Bottom.3}">
+            <StackPanel Orientation="Horizontal" Margin="{DynamicResource Gap.Right.2}">
+                <TextBlock Text="{x:Static res:Strings.Log_FormatEncoding}" VerticalAlignment="Center" Margin="{DynamicResource Gap.Right.2}" />
+                <ComboBox Width="144" IsEnabled="{Binding CanChangeFormat}" ItemsSource="{Binding EncodingChoices}" DisplayMemberPath="Label" SelectedValuePath="Value"
+                          SelectedValue="{Binding EncodingChoice}" AutomationProperties.Name="{x:Static res:Strings.Log_FormatEncoding}" />
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" Margin="{DynamicResource Gap.Right.2}">
+                <TextBlock Text="{x:Static res:Strings.Log_FormatLineEndings}" VerticalAlignment="Center" Margin="{DynamicResource Gap.Right.2}" />
+                <ComboBox Width="100" IsEnabled="{Binding CanChangeFormat}" ItemsSource="{Binding LineModeChoices}" DisplayMemberPath="Label" SelectedValuePath="Value"
+                          SelectedValue="{Binding LineModeChoice}" AutomationProperties.Name="{x:Static res:Strings.Log_FormatLineEndings}" />
+                <Button Content="{x:Static res:Strings.Log_FormatApply}" Command="{Binding ApplyFormatCommand}"
+                        Style="{DynamicResource Button.Secondary}" Margin="{DynamicResource Gap.Left.2}" />
+            </StackPanel>
             <Button Content="{Binding FollowAction}" Command="{Binding ToggleFollowCommand}" Style="{DynamicResource Button.Secondary}" Margin="{DynamicResource Gap.Left.3}" />
             <Button Content="{x:Static res:Strings.Timeline_Title}" Command="{Binding Timeline.ShowCommand}" Style="{DynamicResource Button.Secondary}" Margin="{DynamicResource Gap.Left.3}" />
-        </StackPanel>
+        </WrapPanel>
         <filter:FilterView DockPanel.Dock="Top" DataContext="{Binding Filter}" Visibility="{Binding IsVisible, Converter={StaticResource IndexVisibility}}" Margin="{DynamicResource Gap.Bottom.3}" />
         <StackPanel DockPanel.Dock="Bottom" Margin="{DynamicResource Gap.Top.2}">
             <TextBlock Text="{Binding FollowWarning}" Visibility="{Binding HasFollowWarning, Converter={StaticResource IndexVisibility}}" Style="{DynamicResource Text.Caption}" TextWrapping="Wrap" />
@@ -59,11 +68,11 @@
                            Value="{Binding SliceScrollPosition, Mode=OneWay}" SmallChange="1024" LargeChange="{Binding SliceSize}"
                            ViewportSize="{Binding SliceSize}" Scroll="OnSliceScroll" />
             </StackPanel>
-            <DockPanel>
-                <TextBlock DockPanel.Dock="Right" Text="{Binding Size}" Style="{DynamicResource Text.Caption}" />
-                <TextBlock DockPanel.Dock="Right" Text="{Binding FormatDescription}" Style="{DynamicResource Text.Caption}" Margin="{DynamicResource Gap.Right.3}" />
-                <TextBlock Text="{Binding IndexStatus}" Style="{DynamicResource Text.Caption}" />
-            </DockPanel>
+            <WrapPanel>
+                <TextBlock Text="{Binding IndexStatus}" Style="{DynamicResource Text.Caption}" Margin="{DynamicResource Gap.Right.3}" />
+                <TextBlock Text="{Binding FormatDescription}" Style="{DynamicResource Text.Caption}" Margin="{DynamicResource Gap.Right.3}" />
+                <TextBlock Text="{Binding Size}" Style="{DynamicResource Text.Caption}" />
+            </WrapPanel>
             <DockPanel Visibility="{Binding IsIndexing, Converter={StaticResource IndexVisibility}}"
                        Margin="{DynamicResource Gap.Top.2}">
                 <Button DockPanel.Dock="Right" Content="{x:Static res:Strings.Log_CancelIndex}" Command="{Binding CancelIndexCommand}"
@@ -71,11 +80,17 @@
                 <ProgressBar Value="{Binding ProgressPercent, Mode=OneWay}" Maximum="100" VerticalAlignment="Center" />
             </DockPanel>
         </StackPanel>
-        <timeline:TimelineView DockPanel.Dock="Right" Width="310" Margin="{DynamicResource Gap.Left.3}" DataContext="{Binding Timeline}" Visibility="{Binding IsVisible, Converter={StaticResource IndexVisibility}}" />
-        <marks:AnnotationView DockPanel.Dock="Right" Width="290" Margin="{DynamicResource Gap.Left.3}" DataContext="{Binding Annotations}"
-                              Visibility="{Binding IsVisible, Converter={StaticResource IndexVisibility}}" />
-        <search:SearchView x:Name="FindPanel" DockPanel.Dock="Right" Width="320" Margin="{DynamicResource Gap.Left.3}"
-                           DataContext="{Binding Search}" Visibility="{Binding IsVisible, Converter={StaticResource IndexVisibility}}" />
+        <ScrollViewer x:Name="ToolsHost" DockPanel.Dock="Right" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Disabled"
+                      Margin="{DynamicResource Gap.Left.3}" Visibility="Collapsed">
+            <StackPanel x:Name="ToolsPanel" Orientation="Horizontal">
+                <search:SearchView x:Name="FindPanel" Width="320" Margin="{DynamicResource Gap.Right.2}"
+                                   DataContext="{Binding Search}" Visibility="{Binding IsVisible, Converter={StaticResource IndexVisibility}}" />
+                <marks:AnnotationView x:Name="MarksPanel" Width="290" Margin="{DynamicResource Gap.Right.2}"
+                                      DataContext="{Binding Annotations}" Visibility="{Binding IsVisible, Converter={StaticResource IndexVisibility}}" />
+                <timeline:TimelineView x:Name="TimePanel" Width="310" DataContext="{Binding Timeline}"
+                                       Visibility="{Binding IsVisible, Converter={StaticResource IndexVisibility}}" />
+            </StackPanel>
+        </ScrollViewer>
         <Grid>
             <Grid>
                 <Grid.Style>
@@ -97,11 +112,11 @@
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
-                <Grid x:Name="RowsHost" ClipToBounds="True" Focusable="True" SizeChanged="OnViewportChanged"
+                <Grid x:Name="RowsHost" Grid.IsSharedSizeScope="True" ClipToBounds="True" Focusable="True" SizeChanged="OnViewportChanged"
                       Loaded="OnViewportLoaded" PreviewMouseWheel="OnMouseWheel" PreviewKeyDown="OnViewportKeyDown"
                       PreviewMouseLeftButtonDown="OnRowsClicked" Background="{DynamicResource Brush.Surface.Panel}">
                     <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="202" />
+                        <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
                     <ItemsControl x:Name="GutterRows" ItemsSource="{Binding DisplayRows}" Focusable="False" ClipToBounds="True">
@@ -109,9 +124,9 @@
                             <DataTemplate>
                                 <Grid Height="{DynamicResource LineHeight.Body}" MouseLeftButtonDown="OnGutterClicked" ToolTip="{x:Static res:Strings.Annotation_SelectLine}" Background="{DynamicResource Brush.Surface.Panel}">
                                     <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="92" />
+                                        <ColumnDefinition Width="Auto" MinWidth="34" SharedSizeGroup="LineNumber" />
                                         <ColumnDefinition Width="66" />
-                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="28" />
                                     </Grid.ColumnDefinitions>
                                     <TextBlock Text="{Binding Line.Number}" TextAlignment="Right" Foreground="{DynamicResource Brush.Text.Muted}"
                                                FontFamily="{DynamicResource Font.Code}" FontSize="{DynamicResource FontSize.Code}" />

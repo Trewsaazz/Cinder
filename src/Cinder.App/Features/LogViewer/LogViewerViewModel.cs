@@ -20,30 +20,36 @@ internal sealed partial class LogViewerViewModel : ObservableObject, IDisposable
     private bool _disposed;
     private readonly Func<LogFormatOptions, Task>? _applyFormat;
 
-    public LogViewerViewModel(string path, ILogSession session, string preview, Func<LogFormatOptions, Task>? applyFormat = null, AnnotationStore? annotationStore = null, Func<LogViewerViewModel, CancellationToken, Task<bool>>? reopen = null)
+    public LogViewerViewModel(string path, ILogSession session, string preview, Func<LogFormatOptions, Task>? applyFormat = null, AnnotationStore? annotationStore = null, Func<LogViewerViewModel, CancellationToken, Task<bool>>? reopen = null, LogSource? source = null)
     {
-        Path = path;
+        Source = source ?? LogSource.Local(path);
         _session = session;
         _applyFormat = applyFormat;
         _reopen = reopen;
         Filter = new FilterViewModel(session, () => Progress.LineCount, RefreshFilterAsync, () => { if (!Progress.IsComplete && !IsIndexing) _ = IndexAsync(); }, PauseFollow);
         Timeline = new TimelineViewModel(session, NavigateOriginalAsync, PauseFollow);
         Search = new SearchViewModel(session, NavigateToMatchAsync, PauseFollow);
-        Annotations = new AnnotationViewModel(path, annotationStore, NavigateOriginalAsync, RefreshAnnotations);
+        Annotations = new AnnotationViewModel(Source.OriginalPath, Source.IsMerged ? null : annotationStore, NavigateOriginalAsync, RefreshAnnotations, Source.Member?.Identity);
         Search.MatchesChanged += (_, _) => RefreshHighlights();
         EncodingChoice = session.Options.Encoding;
         LineModeChoice = session.Options.LineMode;
         Preview = preview.Length == 0 ? Strings.Log_EmptyFile : LogFormat.DisplayPreview(preview, session.Options.LineMode);
     }
 
-    public string Path { get; }
+    internal LogSource Source { get; }
+    public string Path => Source.DisplayPath;
+    public string PathDetails => Source.PathDetails;
+    public bool IsSnapshot => Source.IsSnapshot;
+    public bool CanFollow => !IsSnapshot;
+    public bool CanChangeFormat => !Source.IsMerged;
+    internal double HorizontalOffset { get; set; }
     public LogFormatOptions OpenOptions => _session.Options;
     public SearchViewModel Search { get; }
     public TimelineViewModel Timeline { get; }
     public FilterViewModel Filter { get; }
     public AnnotationViewModel Annotations { get; }
     public event EventHandler? SearchMatchNavigated;
-    public string Name => System.IO.Path.GetFileName(Path);
+    public string Name => Source.Name;
     public string Size => string.Format(Strings.Log_FileSize, _session.Length);
     public IReadOnlyList<FormatChoice<LogEncoding>> EncodingChoices => LogFormat.Encodings;
     public IReadOnlyList<FormatChoice<LogLineMode>> LineModeChoices => LogFormat.LineModes;
@@ -93,7 +99,9 @@ internal sealed partial class LogViewerViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     public partial string JumpLine { get; set; } = string.Empty;
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasNavigationError))]
     public partial string? NavigationError { get; private set; }
+    public bool HasNavigationError => !string.IsNullOrEmpty(NavigationError);
 
     public double ProgressPercent => _session.Length == 0 ? 100 : 100d * Progress.BytesScanned / _session.Length;
     public bool HasIndexedLines => Progress.LineCount != 0;
@@ -380,6 +388,7 @@ internal sealed partial class LogViewerViewModel : ObservableObject, IDisposable
 
     public void Dispose()
     {
+        if (_disposed) return;
         _disposed = true;
         PauseFollow();
         _highlighting?.Cancel();
@@ -389,5 +398,6 @@ internal sealed partial class LogViewerViewModel : ObservableObject, IDisposable
         _indexing?.Cancel();
         _pageLoad?.Cancel();
         _session.Dispose();
+        Source.Dispose();
     }
 }

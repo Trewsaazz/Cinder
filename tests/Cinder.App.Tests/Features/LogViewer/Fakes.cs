@@ -7,6 +7,7 @@ namespace Cinder.App.Tests.Features.LogViewer;
 
 internal sealed class FakeLogSession(string text = "first\nsecond\n") : ILogSession
 {
+    private LogSource? _backingSource;
     public bool IsDisposed { get; private set; }
     public ulong Length => (ulong)System.Text.Encoding.UTF8.GetByteCount(text);
     public LogFormatOptions Options { get; init; }
@@ -19,6 +20,15 @@ internal sealed class FakeLogSession(string text = "first\nsecond\n") : ILogSess
     public Func<string, SearchOptions, CancellationToken, Task<ISearchSession>>? OpenSearch { get; set; }
     public Task<ISearchSession> CreateSearchAsync(string query, SearchOptions options, CancellationToken cancellationToken) =>
         OpenSearch?.Invoke(query, options, cancellationToken) ?? throw new InvalidOperationException("No fake search configured");
+    public Task<int> ReadBytesAsync(ulong offset, byte[] buffer, int count, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        var bytes = System.Text.Encoding.UTF8.GetBytes(text);
+        var start = (int)Math.Min(offset, (ulong)bytes.Length);
+        var read = Math.Min(bytes.Length - start, count);
+        bytes.AsSpan(start, read).CopyTo(buffer);
+        return Task.FromResult(read);
+    }
     public Task<string> ReadPreviewAsync(CancellationToken cancellationToken) => Task.FromResult(text);
     private string[] Lines => text.Length == 0 ? [] : (text.EndsWith('\n') ? text[..^1] : text).Split('\n');
     public Func<CancellationToken, Task<IndexProgress>>? NextIndex { get; set; }
@@ -36,7 +46,16 @@ internal sealed class FakeLogSession(string text = "first\nsecond\n") : ILogSess
             return new LogLine(start + (ulong)index + 1, System.Text.Encoding.UTF8.GetString(bytes, offset, length),
                 offset + length < bytes.Length, (ulong)bytes.Length, (ulong)offset, Level: LogLevelDetector.Detect(line));
         }).ToArray());
-    public void Dispose() => IsDisposed = true;
+    public void RetainBackingFile(LogSource source)
+    {
+        if (source.IsSnapshot) _backingSource = source.Retain();
+    }
+    public void Dispose()
+    {
+        if (IsDisposed) return;
+        IsDisposed = true;
+        _backingSource?.Dispose();
+    }
 }
 
 internal sealed class FakeLogSessionFactory : ILogSessionFactory
@@ -52,7 +71,11 @@ internal sealed class FakeDialogService : IDialogService
     public bool PreferencesShown { get; private set; }
     public void ShowPreferences() => PreferencesShown = true;
     public string? Selected { get; set; }
-    public string? SelectLogFile() => Selected;
+    public IReadOnlyList<string>? SelectedFiles { get; set; }
+    public Func<string, IReadOnlyList<ArchiveMember>, ArchiveMember?>? SelectMember { get; set; }
+    public ArchiveMember? SelectArchiveMember(string path, IReadOnlyList<ArchiveMember> members) =>
+        SelectMember is { } select ? select(path, members) : members.FirstOrDefault();
+    public IReadOnlyList<string> SelectLogFiles(bool forMerge = false) => SelectedFiles ?? (Selected is { } path ? [path] : []);
 }
 
 internal sealed class FakeRecentFilesStore : IRecentFilesStore

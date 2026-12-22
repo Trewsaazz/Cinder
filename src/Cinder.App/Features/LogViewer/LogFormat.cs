@@ -50,7 +50,7 @@ internal static class LogFormat
 
     public static int CountCharacters(LogEncoding encoding, ReadOnlySpan<byte> bytes) => GetEncoding(encoding).GetCharCount(bytes);
 
-    private static Encoding GetEncoding(LogEncoding encoding) => encoding switch
+    internal static Encoding GetEncoding(LogEncoding encoding) => encoding switch
     {
         LogEncoding.Utf16Le => Encoding.Unicode,
         LogEncoding.Utf16Be => Encoding.BigEndianUnicode,

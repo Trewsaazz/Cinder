@@ -11,6 +11,9 @@ using Cinder.App.Features.Search;
 using Cinder.App.Features.Annotations;
 using Cinder.App.Features.Timeline;
 using Cinder.App.Features.Preferences;
+using Cinder.App.Features.Archives;
+using System.IO.Compression;
+using System.Text;
 
 namespace Cinder.App.Tests.Snapshots;
 
@@ -59,11 +62,77 @@ public class ScreenSnapshots
 
     [Theory]
     [MemberData(nameof(Themes))]
+    public void MainWindow_Split(AppTheme theme) => RenderMainWindow(theme, "main-window-split");
+
+    [Theory]
+    [MemberData(nameof(Themes))]
+    public void MainWindow_SplitTools(AppTheme theme) => RenderMainWindow(theme, "main-window-split-tools");
+
+    [Theory]
+    [MemberData(nameof(Themes))]
     public void Preferences_Appearance(AppTheme theme) => RenderPreferences(theme, false);
 
     [Theory]
     [MemberData(nameof(Themes))]
     public void Preferences_ThemeEditor(AppTheme theme) => RenderPreferences(theme, true);
+
+    [Theory]
+    [MemberData(nameof(Themes))]
+    public void Archive_MemberPicker(AppTheme theme) => Sta.Run(() =>
+    {
+        using var errors = new BindingErrors();
+        using var motion = MotionSettings.Current.OverrideForTest(false);
+        var dialog = new ArchiveMemberDialog(@"C:\Logs\bundle.zip",
+            [new(0, 1, "gateway.log", 142800), new(1, 1, "worker.log", 75300), new(2, 1, "archive/service.log", 41600)])
+        { ShowActivated = false, Left = -10000, Top = -10000 };
+        ThemeHost.Apply(dialog.Resources, theme);
+        try
+        {
+            dialog.Show();
+            Snapshot.RenderWindow(dialog, theme, "archive-member-picker");
+            Assert.Empty(errors.Messages);
+        }
+        finally { dialog.Close(); }
+    });
+
+    [Theory]
+    [MemberData(nameof(Themes))]
+    public void MainWindow_Archive(AppTheme theme) => RenderStaticLog(theme, false);
+
+    [Theory]
+    [MemberData(nameof(Themes))]
+    public void MainWindow_Merged(AppTheme theme) => RenderStaticLog(theme, true);
+
+    private static void RenderStaticLog(AppTheme theme, bool merge) => Sta.Run(() =>
+    {
+        using var errors = new BindingErrors();
+        using var motion = MotionSettings.Current.OverrideForTest(false);
+        var directory = Directory.CreateTempSubdirectory("cinder-snapshot-");
+        try
+        {
+            var gateway = Path.Combine(directory.FullName, "gateway.gz");
+            using (var gzip = new GZipStream(File.Create(gateway), CompressionLevel.Fastest))
+                gzip.Write(Encoding.UTF8.GetBytes(string.Join('\n', Enumerable.Range(1, 60).Select(i =>
+                    $"2026-12-21 12:30:{i % 60:00}.000 INFO Request {i:0000} completed successfully"))));
+            var worker = Path.Combine(directory.FullName, "worker.log");
+            File.WriteAllText(worker, string.Join('\n', Enumerable.Range(1, 60).Select(i =>
+                $"2026-12-21 12:30:{i % 60:00}.500 WARN Worker {i:0000} retry scheduled")));
+            var shell = new ShellViewModel(new LogSessionFactory(), new FakeDialogService(), new FakeRecentFilesStore());
+            if (merge) shell.MergePathsAsync([gateway, worker]).GetAwaiter().GetResult();
+            else shell.OpenPathAsync(gateway).GetAwaiter().GetResult();
+            Assert.NotNull(shell.Document);
+            var window = new MainWindow(shell) { ShowActivated = false, Left = -10000, Top = -10000 };
+            ThemeHost.Apply(window.Resources, theme);
+            try
+            {
+                window.Show();
+                Snapshot.RenderWindow(window, theme, merge ? "main-window-merged" : "main-window-archive");
+                Assert.Empty(errors.Messages);
+            }
+            finally { window.Close(); }
+        }
+        finally { directory.Delete(recursive: true); }
+    });
 
     private static void RenderPreferences(AppTheme theme, bool editor) => Sta.Run(() =>
     {
@@ -131,11 +200,28 @@ public class ScreenSnapshots
                 ? Task.FromResult(new IndexProgress(session.Length / 2, 100, false))
                 : WaitForCancellation(token);
         }
-        var factory = new FakeLogSessionFactory { Open = (_, _) => Task.FromResult<ILogSession>(session) };
+        var factory = new FakeLogSessionFactory
+        {
+            Open = (path, _) => Task.FromResult<ILogSession>(path.EndsWith("worker.log", StringComparison.OrdinalIgnoreCase)
+                ? new FakeLogSession(string.Join('\n', Enumerable.Range(1, 160).Select(i =>
+                    $"2026-12-21 12:31:{i % 60:00}.000 WARN Worker {i:0000} retry scheduled")))
+                : session)
+        };
         var shell = new ShellViewModel(factory, new FakeDialogService(), new FakeRecentFilesStore());
         var opening = screen == "main-window" ? Task.CompletedTask : shell.OpenPathAsync(@"C:\Logs\application.log");
         if (screen != "main-window-indexing")
             opening.GetAwaiter().GetResult();
+        if (screen is "main-window-split" or "main-window-split-tools")
+        {
+            shell.OpenPathAsync(@"C:\Logs\worker.log").GetAwaiter().GetResult();
+            shell.SelectDocument(shell.Documents[0]);
+            shell.ToggleSplitCommand.Execute(null);
+            if (screen == "main-window-split-tools")
+            {
+                shell.Document!.Annotations.ShowCommand.Execute(null);
+                shell.RightDocument!.Search.Show();
+            }
+        }
         if (screen == "main-window-search")
         {
             shell.Document!.Search.Show();

@@ -12,19 +12,20 @@ internal sealed partial class AnnotationViewModel : ObservableObject
 {
     internal const int RuleLimit = 32;
     private readonly string _path;
+    private readonly string? _member;
     private readonly AnnotationStore? _store;
     private readonly Func<ulong, Task> _navigate;
     private readonly Action _changed;
     private readonly Dictionary<ulong, LineAnnotation> _lines = [];
     private readonly List<(HighlightRule Rule, Regex? Regex)> _rules = [];
 
-    public AnnotationViewModel(string path, AnnotationStore? store, Func<ulong, Task> navigate, Action changed)
+    public AnnotationViewModel(string path, AnnotationStore? store, Func<ulong, Task> navigate, Action changed, string? member = null)
     {
-        _path = path; _store = store; _navigate = navigate; _changed = changed;
+        _path = path; _member = member; _store = store; _navigate = navigate; _changed = changed;
         if (store is null) return;
         try
         {
-            var data = store.Load(path);
+            var data = store.Load(path, member);
             foreach (var rule in data.Rules) _rules.Add((rule, rule.Compile()));
             foreach (var line in data.Lines) _lines.Add(line.LineNumber, line);
             Publish();
@@ -153,7 +154,7 @@ internal sealed partial class AnnotationViewModel : ObservableObject
         Publish();
         _changed();
         Error = null;
-        try { _store?.Save(_path, new(Rules.ToArray(), Lines.ToArray())); }
+        try { _store?.Save(_path, new(Rules.ToArray(), Lines.ToArray()), _member); }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         { Error = string.Format(Strings.Annotation_SaveError, error.Message); }
     }

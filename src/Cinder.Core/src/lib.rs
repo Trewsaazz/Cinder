@@ -8,6 +8,7 @@
 //! - Strings cross as UTF-8 pointer plus length, never as NUL-terminated text.
 
 mod file_session;
+mod gzip;
 mod line_index;
 mod search;
 mod search_text;
@@ -15,6 +16,7 @@ mod text_format;
 mod timestamp;
 
 use file_session::{FileSession, LineSlice};
+use gzip::GzipReader;
 use line_index::IndexProgress;
 use search::{SearchCursor, SearchMatch, SearchProgress};
 use std::cell::RefCell;
@@ -24,7 +26,7 @@ use text_format::{FormatInfo, FormatOptions};
 use timestamp::{TimestampCursor, TimestampProgress, TimestampRecord};
 
 /// Bumped on every change to the C API that the app must know about. The app refuses to start on a mismatch.
-pub const ABI_VERSION: u32 = 8;
+pub const ABI_VERSION: u32 = 10;
 
 const OK: i32 = 0;
 const INVALID_ARGUMENT: i32 = 1;
@@ -73,6 +75,78 @@ pub unsafe extern "C" fn cinder_last_error(buffer: *mut u8, capacity: usize) -> 
             error.len()
         })
     })
+}
+
+/// Opens a streaming gzip decoder. The caller owns the output buffer used by each read.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn cinder_gzip_open(
+    path: *const u8,
+    path_length: usize,
+    output: *mut *mut GzipReader,
+) -> i32 {
+    call(|| {
+        if output.is_null() {
+            return fail(INVALID_ARGUMENT, "Missing output pointer");
+        }
+        unsafe { *output = ptr::null_mut() };
+        if path.is_null() || path_length == 0 || path_length > isize::MAX as usize {
+            return fail(INVALID_ARGUMENT, "Missing or invalid gzip path");
+        }
+        let path = match str::from_utf8(unsafe { slice::from_raw_parts(path, path_length) }) {
+            Ok(path) => path,
+            Err(error) => return fail(INVALID_ARGUMENT, error),
+        };
+        match GzipReader::open(Path::new(path)) {
+            Ok(reader) => {
+                unsafe { *output = Box::into_raw(Box::new(reader)) };
+                OK
+            }
+            Err(error) => fail(IO_ERROR, error),
+        }
+    })
+}
+
+/// Reads decompressed data, validating each member's checksum and trailer. Completion is reported separately so empty members remain cancellable.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn cinder_gzip_read(
+    reader: *const GzipReader,
+    buffer: *mut u8,
+    capacity: usize,
+    written: *mut usize,
+    complete: *mut u32,
+) -> i32 {
+    call(|| {
+        if written.is_null() || complete.is_null() {
+            return fail(INVALID_ARGUMENT, "Missing output count");
+        }
+        unsafe {
+            *written = 0;
+            *complete = 0
+        };
+        if reader.is_null() || buffer.is_null() || capacity == 0 || capacity > isize::MAX as usize {
+            return fail(INVALID_ARGUMENT, "Invalid gzip reader or buffer");
+        }
+        let buffer = unsafe { slice::from_raw_parts_mut(buffer, capacity) };
+        match unsafe { &*reader }.read(buffer) {
+            Ok((count, finished)) => {
+                unsafe {
+                    *written = count;
+                    *complete = u32::from(finished)
+                };
+                OK
+            }
+            Err(error) => fail(IO_ERROR, error),
+        }
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn cinder_gzip_free(reader: *mut GzipReader) {
+    guard((), || {
+        if !reader.is_null() {
+            drop(unsafe { Box::from_raw(reader) });
+        }
+    });
 }
 
 /// Opens a session. The caller provides a UTF-8 path and writable output pointers. The returned
@@ -552,6 +626,7 @@ mod tests {
             );
             assert_eq!(written, 1);
             assert_eq!(page[0].line, 0);
+            assert_eq!(page[0].byte_offset, 0);
             let mut writer = std::fs::OpenOptions::new()
                 .append(true)
                 .open(&path)
@@ -586,6 +661,10 @@ mod tests {
                 OK
             );
             assert_eq!(written, 2);
+            assert_eq!(
+                page[1].byte_offset,
+                b"2026-03-01 10:00:00 first\n".len() as u64
+            );
             assert_eq!(page[1].line, 1);
             cinder_timestamp_free(cursor);
             cinder_session_free(file);

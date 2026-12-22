@@ -22,15 +22,16 @@ internal sealed class AnnotationStore(string directory)
 {
     public AnnotationStore() : this(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Cinder", "annotations")) { }
 
-    private string SettingsPath(string logPath)
+    private string SettingsPath(string logPath, string? member)
     {
         var canonical = Path.GetFullPath(logPath).ToUpperInvariant();
+        if (member is not null) canonical += "\0" + member;
         return Path.Combine(directory, Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(canonical))) + ".json");
     }
 
-    public AnnotationData Load(string path)
+    public AnnotationData Load(string path, string? member = null)
     {
-        var settings = SettingsPath(path);
+        var settings = SettingsPath(path, member);
         if (!File.Exists(settings)) return new([], []);
         using var stream = File.OpenRead(settings);
         var data = JsonSerializer.Deserialize<AnnotationData>(stream);
@@ -42,10 +43,10 @@ internal sealed class AnnotationStore(string directory)
         return data;
     }
 
-    public void Save(string path, AnnotationData data)
+    public void Save(string path, AnnotationData data, string? member = null)
     {
         Directory.CreateDirectory(directory);
-        var settings = SettingsPath(path);
+        var settings = SettingsPath(path, member);
         var temporary = settings + "." + Guid.NewGuid().ToString("N") + ".tmp";
         try
         {

@@ -25,7 +25,7 @@ internal sealed partial class LogViewerViewModel
     public bool HasFollowWarning => !string.IsNullOrEmpty(FollowWarning);
     public string FollowAction => IsFollowing ? Strings.Live_Pause : _hasFollowed ? Strings.Live_Resume : Strings.Live_Follow;
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanFollow))]
     private void ToggleFollow()
     {
         if (IsFollowing) PauseFollow();
@@ -34,7 +34,7 @@ internal sealed partial class LogViewerViewModel
 
     public void StartFollowing(bool replaced = false)
     {
-        if (_disposed || IsFollowing) return;
+        if (_disposed || IsFollowing || !CanFollow) return;
         _hasFollowed = true;
         IsFollowing = true;
         FollowStatus = Strings.Live_Following;

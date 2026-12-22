@@ -37,6 +37,11 @@ scale. `CINDER_SNAPSHOTS_DIR` puts them elsewhere. The snapshots are ordinary te
 | `MainWindow_Indexing` | `main-window-indexing.png` | A partially indexed log and progress controls |
 | `MainWindow_LongLine` | `main-window-long-line.png` | Horizontal scrolling within a bounded portion of a very long line |
 | `MainWindow_Search` | `main-window-search.png` | Find options, matches, results and selected match highlighting |
+| `MainWindow_Split` | `main-window-split.png` | Independent logs side by side with document tabs and active pane |
+| `MainWindow_SplitTools` | `main-window-split-tools.png` | Narrow panes with their own tools |
+| `Archive_MemberPicker` | `archive-member-picker.png` | Choose a member of a ZIP archive |
+| `MainWindow_Archive` | `main-window-archive.png` | Open gzip snapshot with live following disabled |
+| `MainWindow_Merged` | `main-window-merged.png` | Timestamp-ordered events with source labels |
 | `Preferences_Appearance` | `appearance.png` | Default, dark and light swatches and Windows following |
 | `Preferences_ThemeEditor` | `theme-editor.png` | Colour wheel, role picker and application and log samples |
 

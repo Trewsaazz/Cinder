@@ -10,8 +10,10 @@ internal interface ILogSession : IDisposable
     ulong Length { get; }
     LogFormatOptions Options { get; }
     LogFormatInfo Format { get; }
+    void RetainBackingFile(LogSource source);
     Task<FileChange> RefreshAsync(CancellationToken cancellationToken);
     Task<ITimestampSession> CreateTimestampAsync(CancellationToken cancellationToken);
+    Task<int> ReadBytesAsync(ulong offset, byte[] buffer, int count, CancellationToken cancellationToken);
     Task<ISearchSession> CreateSearchAsync(string query, SearchOptions options, CancellationToken cancellationToken);
     /// <exception cref="CoreException">The file could not be read.</exception>
     Task<string> ReadPreviewAsync(CancellationToken cancellationToken);
@@ -62,12 +64,24 @@ internal sealed class LogSession(SessionHandle handle, ulong length, LogFormatOp
     public ulong Length => Volatile.Read(ref _length);
     public LogFormatOptions Options => options;
     public LogFormatInfo Format => format;
+    public void RetainBackingFile(LogSource source)
+    {
+        if (source.IsSnapshot) handle.OwnBackingLifetime(source.Retain());
+    }
 
     public Task<FileChange> RefreshAsync(CancellationToken token) => Task.Run(() =>
     {
         var (change, updatedLength) = NativeCore.Refresh(handle);
         Volatile.Write(ref _length, updatedLength);
         return (FileChange)change;
+    }, token);
+
+    public Task<int> ReadBytesAsync(ulong offset, byte[] buffer, int count, CancellationToken token) => Task.Run(() =>
+    {
+        token.ThrowIfCancellationRequested();
+        var read = NativeCore.Read(handle, offset, buffer, count);
+        token.ThrowIfCancellationRequested();
+        return read;
     }, token);
 
     public Task<ITimestampSession> CreateTimestampAsync(CancellationToken token) => Task.Run<ITimestampSession>(() =>

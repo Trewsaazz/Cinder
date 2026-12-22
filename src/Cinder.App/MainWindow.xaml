@@ -2,8 +2,10 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:res="clr-namespace:Cinder.App.Resources"
+        xmlns:theming="clr-namespace:Cinder.App.Theming"
+        xmlns:shell="clr-namespace:Cinder.App.Shell"
         Style="{DynamicResource Window.Base}"
-        Title="{x:Static res:Strings.App_Name}" Width="1280" Height="800"
+        Title="{x:Static res:Strings.App_Name}" Width="1280" Height="800" MinWidth="860" MinHeight="480"
         AllowDrop="True" DragOver="OnDragOver" Drop="OnDrop">
     <Window.Resources>
         <ResourceDictionary>
@@ -15,6 +17,7 @@
     </Window.Resources>
     <Window.InputBindings>
         <KeyBinding Key="O" Modifiers="Control" Command="{Binding Commands[file.open]}" />
+        <KeyBinding Key="W" Modifiers="Control" Command="{Binding Commands[file.close]}" />
         <KeyBinding Key="F" Modifiers="Control" Command="{Binding Commands[log.find]}" />
         <KeyBinding Key="OemComma" Modifiers="Control" Command="{Binding Commands[app.preferences]}" />
     </Window.InputBindings>
@@ -23,14 +26,30 @@
             <MenuItem Header="{x:Static res:Strings.Log_FileMenu}">
                 <MenuItem Header="{x:Static res:Strings.Log_Open}" InputGestureText="{x:Static res:Strings.Log_OpenShortcut}"
                           Command="{Binding Commands[file.open]}" />
+                <MenuItem Header="{x:Static res:Strings.Merge_Command}" Command="{Binding Commands[file.merge]}" />
+                <MenuItem Header="{x:Static res:Strings.Log_CloseTab}" InputGestureText="{x:Static res:Strings.Log_CloseShortcut}"
+                          Command="{Binding Commands[file.close]}" />
+                <MenuItem Header="{Binding SplitAction}" Command="{Binding Commands[log.split]}" />
+                <MenuItem Header="{x:Static res:Strings.Log_RecentFiles}" IsCheckable="True" IsChecked="{Binding ShowRecentFiles, Mode=TwoWay}" />
                 <Separator />
                 <MenuItem Header="{x:Static res:Strings.Preferences_Open}" InputGestureText="{x:Static res:Strings.Preferences_Shortcut}"
                           Command="{Binding Commands[app.preferences]}" />
             </MenuItem>
         </Menu>
-        <Border DockPanel.Dock="Left" Width="240" Margin="{DynamicResource Gap.Right.2}"
+        <Border DockPanel.Dock="Left" Margin="{DynamicResource Gap.Right.2}"
+                Visibility="{Binding ShowRecentFiles, Converter={StaticResource BooleanVisibility}}"
                 CornerRadius="{DynamicResource Radius.Panel}" Background="{DynamicResource Brush.Surface.Panel}"
                 Padding="{DynamicResource Inset.Island}">
+            <Border.Style>
+                <Style TargetType="Border">
+                    <Setter Property="Width" Value="240" />
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding HasSplit}" Value="True">
+                            <Setter Property="Width" Value="180" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </Border.Style>
             <DockPanel>
                 <TextBlock DockPanel.Dock="Top" Text="{x:Static res:Strings.Log_RecentFiles}" Style="{DynamicResource Text.Subtitle}"
                            Margin="{DynamicResource Gap.Bottom.3}" />
@@ -53,8 +72,33 @@
                 Padding="{DynamicResource Inset.Island}">
             <DockPanel>
                 <TextBlock DockPanel.Dock="Top" Text="{Binding ErrorMessage}" Style="{DynamicResource Text.Error}" TextWrapping="Wrap" />
-                <TextBlock DockPanel.Dock="Top" Text="{x:Static res:Strings.Log_Opening}" Style="{DynamicResource Text.Muted}"
-                           Visibility="{Binding IsOpening, Converter={StaticResource BooleanVisibility}}" />
+                <DockPanel DockPanel.Dock="Top" Visibility="{Binding IsOpening, Converter={StaticResource BooleanVisibility}}">
+                    <Button DockPanel.Dock="Right" Content="{x:Static res:Strings.Common_Cancel}" Command="{Binding CancelOpenCommand}"
+                            Style="{DynamicResource Button.Secondary}" Margin="{DynamicResource Gap.Left.2}" />
+                    <TextBlock Text="{Binding OpeningStatus}" Style="{DynamicResource Text.Muted}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                </DockPanel>
+                <DockPanel DockPanel.Dock="Top" Visibility="{Binding HasDocument, Converter={StaticResource BooleanVisibility}}"
+                           Margin="{DynamicResource Gap.Bottom.2}">
+                    <Button DockPanel.Dock="Right" Content="{Binding SplitAction}" Command="{Binding Commands[log.split]}"
+                            Style="{DynamicResource Button.Secondary}" Margin="{DynamicResource Gap.Left.2}" VerticalAlignment="Top" />
+                    <shell:DocumentTabControl x:Name="DocumentTabs" Style="{DynamicResource TabControl.DocumentStrip}"
+                                ItemsSource="{Binding Documents}" SelectedItem="{Binding Document, Mode=OneWay}"
+                                SelectionChanged="OnTabSelected" AutomationProperties.Name="{x:Static res:Strings.Log_OpenDocuments}">
+                        <TabControl.ItemTemplate>
+                            <DataTemplate>
+                                <DockPanel ToolTip="{Binding PathDetails}">
+                                    <Button DockPanel.Dock="Right" Style="{DynamicResource Button.Icon}"
+                                            theming:ButtonIcon.Glyph="{DynamicResource Icon.X}"
+                                            Width="24" Height="24" Margin="{DynamicResource Gap.Left.2}"
+                                            Command="{Binding DataContext.CloseDocumentCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                            CommandParameter="{Binding}"
+                                            ToolTip="{x:Static res:Strings.Log_CloseTab}" AutomationProperties.Name="{x:Static res:Strings.Log_CloseTab}" />
+                                    <TextBlock Text="{Binding Name}" MaxWidth="180" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                </DockPanel>
+                            </DataTemplate>
+                        </TabControl.ItemTemplate>
+                    </shell:DocumentTabControl>
+                </DockPanel>
                 <Grid>
                     <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
                         <StackPanel.Style>
@@ -71,8 +115,48 @@
                         <Button Content="{x:Static res:Strings.Log_Open}" Style="{DynamicResource Button.Primary}"
                                 Command="{Binding Commands[file.open]}" HorizontalAlignment="Center" />
                     </StackPanel>
-                    <ContentControl Content="{Binding Document}" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"
-                                    Visibility="{Binding HasDocument, Converter={StaticResource BooleanVisibility}}" />
+                    <Grid Visibility="{Binding HasDocument, Converter={StaticResource BooleanVisibility}}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition x:Name="LeftColumn" Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition x:Name="RightColumn" Width="0" />
+                        </Grid.ColumnDefinitions>
+                        <Border Grid.Column="0" BorderThickness="1" CornerRadius="{DynamicResource Radius.Panel}">
+                            <Border.Style>
+                                <Style TargetType="Border">
+                                    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Surface.Panel}" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsLeftActive}" Value="True">
+                                            <Setter Property="BorderBrush" Value="{DynamicResource Brush.Accent.Indicator}" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Border.Style>
+                            <ContentControl x:Name="LeftPane" Content="{Binding LeftDocument}"
+                                            Margin="{DynamicResource Inset.All.1}" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"
+                                            PreviewMouseDown="OnPaneMouseDown" PreviewGotKeyboardFocus="OnPaneKeyboardFocus" />
+                        </Border>
+                        <GridSplitter x:Name="DocumentSplitter" Grid.Column="1" Width="12" Focusable="True" ResizeDirection="Columns" ResizeBehavior="PreviousAndNext"
+                                      HorizontalAlignment="Center" VerticalAlignment="Stretch" Style="{DynamicResource GridSplitter.Pane}"
+                                      Visibility="{Binding HasSplit, Converter={StaticResource BooleanVisibility}}"
+                                      AutomationProperties.Name="{x:Static res:Strings.Log_ResizeSplit}" />
+                        <Border Grid.Column="2" BorderThickness="1" CornerRadius="{DynamicResource Radius.Panel}"
+                                Visibility="{Binding HasSplit, Converter={StaticResource BooleanVisibility}}">
+                            <Border.Style>
+                                <Style TargetType="Border">
+                                    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Surface.Panel}" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsRightActive}" Value="True">
+                                            <Setter Property="BorderBrush" Value="{DynamicResource Brush.Accent.Indicator}" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Border.Style>
+                            <ContentControl x:Name="RightPane" Content="{Binding RightDocument}"
+                                            Margin="{DynamicResource Inset.All.1}" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"
+                                            PreviewMouseDown="OnPaneMouseDown" PreviewGotKeyboardFocus="OnPaneKeyboardFocus" />
+                        </Border>
+                    </Grid>
                 </Grid>
             </DockPanel>
         </Border>

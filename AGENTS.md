@@ -5,7 +5,7 @@
 Cinder (a viewer for very large log files) has its scaffold, a Rust file session with bounded read-only
 access and a sparse line index through the C API, and a WPF file-opening workflow with recent files,
 background indexing, a virtual line view and navigation, encoding detection and overrides, and
-horizontal long-line navigation, Find with incremental search results and match highlighting,
+horizontal long-line navigation, multi-file tabs and split view, gzip and ZIP snapshots, timestamp merging, Find with incremental search results and match highlighting,
 include/exclude filtering, labeled log levels, custom highlight rules, per-file bookmarks and notes,
 timestamp navigation and timeline, live following with pause/resume, rotation/truncation recovery,
 and Appearance preferences with 29 themes, a custom theme editor and Windows theme following.

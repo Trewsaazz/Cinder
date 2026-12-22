@@ -11,6 +11,7 @@ const PREFIX_BYTES: usize = 1024;
 pub struct TimestampRecord {
     pub line: u64,
     pub unix_micros: i64,
+    pub byte_offset: u64,
 }
 
 #[repr(C)]
@@ -124,6 +125,7 @@ impl TimestampState {
         Some(TimestampRecord {
             line: self.line,
             unix_micros: micros,
+            byte_offset: self.line_start,
         })
     }
 
@@ -207,6 +209,10 @@ mod tests {
             let (progress, count) = cursor.step(&file, &mut rows).unwrap();
             for row in &rows[..count] {
                 assert_eq!(row.line, line);
+                assert_eq!(
+                    row.byte_offset,
+                    line * b"2026-03-01 10:00:00 caf\xe9\n".len() as u64
+                );
                 line += 1;
             }
             if progress.complete != 0 {

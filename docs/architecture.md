@@ -1,7 +1,9 @@
 # Architecture
 
-**Status:** Cinder opens a single read-only local file. The shell supports the file dialog, drag and
-drop, command-line paths and recent files. Background indexing reports progress and can be
+**Status:** Cinder opens read-only local files in tabs, with a resizable split view for two logs.
+The shell supports multiple paths through the file dialog, drag and drop and command-line opening,
+as well as recent files. Gzip and ZIP open as static, searchable snapshots, and separate files can be
+merged by timestamp into a new tab. Background indexing reports progress and can be
 cancelled. A virtual line view displays indexed lines with line numbers, scrolling and jump to line.
 UTF-8, UTF-16 LE/BE, Windows-1252 and LF/CRLF are detected and can be overridden per open session.
 The viewer horizontally scrolls long lines and retrieves bounded portions of exceptionally long
@@ -50,13 +52,47 @@ provides live following with pause/resume and recovery from rotation and truncat
    reuse the same scanner and result store, recording one result per completed included line
    (32 bytes per record). A lower-bound lookup maps original line numbers to result ordinals.
    `TimestampCursor` scans 256 KiB chunks and a 1 KiB source prefix per line, returning bounded
-   pages of original line numbers and UTC microseconds. It recognizes ISO-style leading
+   pages of original line numbers, source byte offsets and UTC microseconds. It recognizes ISO-style leading
    timestamps with optional fractions and Z/numeric offsets. Zone-free timestamps are UTC.
-   Search and timestamp cursors are bound to their original snapshot length.
+   Search and timestamp cursors are bound to their original snapshot length. `GzipReader` uses
+   flate2 to stream and validate concatenated gzip members with a bounded output buffer.
+   Each step stops at a member boundary, including empty members, for cancellation.
 2. **Interop** (`src/Cinder.App/Interop/NativeCore.cs`). One `[LibraryImport]` method per export. No
    logic: convert, call, convert back.
-3. **App** (`src/Cinder.App`, WPF on .NET 10). `ShellViewModel` owns the current log document and
-   file-opening commands. `Features/LogViewer` wraps the native session and owns the virtual line
+3. **App** (`src/Cinder.App`, WPF on .NET 10). `ShellViewModel` owns the document collection, two pane assignments, active document and
+   file-opening commands. Each tab owns its session and independent viewer state. Opening an
+   already open path selects its tab. New tabs can index concurrently, and closing a tab disposes
+   its session and cancels its operations. Split view assigns two different documents to panes;
+   the focused or selected tab receives Find and Close. The recent-file sidebar hides on entering
+   split view and is available from the File menu. Narrow viewers wrap their controls and dock
+   the tools below the log. The view tracks horizontal scroll position per document.
+   `LogSource` owns the original path, optional archive member, backing file and display identity.
+   Temporary sources are reference counted across documents, format replacements and the native
+   session safe handle, including in-flight reads. Window
+   shutdown cancels and waits for pending preparations so partial snapshots can be released.
+   `Features/Archives` lists ZIP regular-file members and prompts for selection if several exist.
+   The ZIP reader verifies the uncompressed length and CRC32 with System.IO.Hashing. Encrypted
+   entries are rejected. Entry paths are display strings and never used as extraction filenames.
+   Gzip uses the native decoder for strict checksum and truncation checks. Both formats stream
+   256 KiB output buffers to unique temporary files, then use an ordinary Rust session. Recent
+   files remember the original archive. ZIP annotation keys include the exact member name and
+   duplicate occurrence. Archive snapshots can be reinterpreted with format overrides and have
+   live following disabled.
+   `Features/Merge` opens independent snapshot sessions for two or more selected files, including
+   one selected member per ZIP archive. The native timestamp cursor supplies event byte offsets.
+   Timestamped lines and their following continuation lines form events. Undated prefixes and
+   wholly undated sources are placed in a marked section at the end. Events sort by UTC timestamp,
+   input order and original byte offset, with batches of up to 65,536 fixed-size references
+   written to temporary runs. External merging opens at most 32 sort runs at once. An eight-page,
+   256 KiB read-ahead cache and incremental source decoding stream the original text to UTF-8.
+   Source labels identify the input and original header line, with full paths in the merged
+   tab and path tooltips. CRLF delimiters become LF. An unterminated event gets a separator.
+   The resulting ordinary log tab supports search, filters, timeline and navigation. Its format
+   is fixed to UTF-8, annotations are session-local and live following is disabled. Preparing,
+   scanning, sorting and writing report progress and can be cancelled. Merges require temporary
+   disk space for the output and sorting runs, plus decompressed inputs where applicable.
+   Snapshot file validation has the same sampled-byte limitation as ordinary source sessions.
+   `Features/LogViewer` wraps the native session and owns the virtual line
    viewport. It fetches bounded pages asynchronously, reuses overlapping rows and cancels outdated
    page requests. The scrollbar reflects the indexed line count; the view model uses 64-bit offsets.
    The session decodes raw source bytes in the detected or selected encoding; applying a format
@@ -88,8 +124,10 @@ provides live following with pause/resume and recovery from rotation and truncat
    uses the full viewport, clears snapshot search/filter/timeline results on start, and invalidates
    obsolete results on append.
    `ShellViewModel` retries a missing or temporarily unavailable replacement while following, and
-   opens a new document when a rotation or truncation invalidates the current index. The current
-   format overrides and path-based annotations are retained; a warning identifies that the stored
+   replaces the originating tab when a rotation or truncation invalidates its index. Format
+   overrides and rotation operations are associated with their originating document and cannot
+   replace a different or closed tab. The current format overrides and path-based annotations
+   are retained. A warning identifies that the stored
    original line numbers may now refer to different content.
    `RecentFilesStore` persists successful opens under local app data. Async session methods run
    bounded native operations off the UI thread, and the managed safe handle releases the Rust session.
@@ -106,14 +144,15 @@ Rules for every export (also in the header comment of `src/Cinder.Core/src/lib.r
   `cinder_*_free` function. The app never frees Rust memory, and Rust never frees .NET memory.
 - **Strings are UTF-8 pointer plus length**, never NUL-terminated.
 - **Versioning:** `ABI_VERSION` in `lib.rs` and `NativeCore.ExpectedAbiVersion` change together on any
-  change the app must know about. `App.OnStartup` refuses to start on a mismatch. Version 8 supports
+  change the app must know about. `App.OnStartup` refuses to start on a mismatch. Version 10 supports
   session open/free with format selection and metadata, bounded reads, incremental indexing, indexed
   line slices, and search handles with incremental steps, progress, result pages, visible match
   ranges and cancellation. The app passes the originating file session to each search step and
   releases the search handle when its results are obsolete. Include/exclude flags and the line
   lower-bound export support filtered line paging and original-line lookup. Timestamp cursor
-  exports return bounded records and progress. The session refresh export returns a change kind
-  and the current snapshot length.
+  exports return bounded records with original byte offsets and progress. The session refresh
+  export returns a change kind and the current snapshot length. Gzip open/read/free exports
+  manage an opaque decompressor and return a written byte count and completion flag.
 - **Errors** are returned as codes. `cinder_last_error` copies the UTF-8 error message into a caller-owned
   buffer on the same thread, before the next operation. `NativeCore` turns a failed status into
   `CoreException` on the managed side.
@@ -159,7 +198,13 @@ are adapted under the [included FireStudio notice and licence](../third_party/Fi
 - `Features/Preferences` tests cover starter fidelity, Windows mode, settings failures, theme switching
   with an open log, picker and editor interaction, live preview rollback and persisted overrides.
 - Log viewer tests cover opening, recent files, indexing/cancellation, virtual page navigation and
-  the WPF entry points. Interop tests use temporary logs to verify native reads and the line index.
+  the WPF entry points. Multi-file tests cover concurrent indexing, tab selection, split resize and
+  focus, independent scroll and search, closing, format replacement, late cancellation and inactive
+  log recovery. Interop tests use temporary logs to verify native reads and the line index.
+  Archive and merge tests cover gzip concatenation and truncation, ZIP CRC and member selection,
+  temporary ownership, mixed encodings, stable timestamp ordering, continuation lines, undated
+  content, multiple sort runs, cancellation and shutdown. Larger regression inputs exercise an
+  8 MiB decompressed line and a reverse-ordered merge exceeding the production sort batch size.
 - Encoding and long-line tests cover automatic and manual formats, character-aligned slices, and
   horizontal navigation. The opt-in 10 GiB benchmark verifies offsets beyond 4 GiB and records
   throughput, memory use and navigation timings (see [performance.md](performance.md)).

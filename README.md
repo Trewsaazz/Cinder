@@ -1,7 +1,9 @@
 # Cinder
 
-A fast Windows viewer for very large log files. Cinder opens a read-only local log file, indexes its
-lines in the background and displays a virtual line view with scrolling and jump to line. It supports
+A fast Windows viewer for very large log files. Cinder opens read-only local log files in tabs, indexes their
+lines in the background and displays virtual line views with scrolling and jump to line. Split view
+shows two logs side by side. Open gzip or ZIP logs as searchable snapshots and use File > Merge logs
+by timestamp to combine multiple sources into one chronological view. It supports
 UTF-8, UTF-16 and Windows-1252, has been benchmarked on a 10 GiB file, and supports literal and
 regular expression search with incremental results and match highlighting.
 Open **File > Preferences** (`Ctrl+,`) to pick one of 29 FireStudio themes, follow Windows
