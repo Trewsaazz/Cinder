@@ -76,6 +76,23 @@ impl LineIndex {
         }
     }
 
+    pub fn extend(&mut self, old_length: u64, rewind: bool, previous_cr: bool) {
+        if !self.progress.finished() {
+            return;
+        }
+        self.progress.complete = 0;
+        // The last unterminated line was counted provisionally at EOF. Its prefix and any
+        // sparse checkpoints remain valid; count it again when it is complete at the new EOF.
+        if self.last_line_start < old_length {
+            self.progress.line_count -= 1;
+            self.indexed_end = self.last_line_start;
+        }
+        if rewind {
+            self.progress.bytes_scanned -= 1;
+            self.previous_cr = previous_cr;
+        }
+    }
+
     pub fn indexed_end(&self) -> u64 {
         self.indexed_end
     }

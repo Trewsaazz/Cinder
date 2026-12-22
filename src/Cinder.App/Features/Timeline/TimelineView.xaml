@@ -1,0 +1,39 @@
+<UserControl x:Class="Cinder.App.Features.Timeline.TimelineView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:res="clr-namespace:Cinder.App.Resources">
+    <UserControl.Resources><BooleanToVisibilityConverter x:Key="ScanningVisibility" /></UserControl.Resources>
+    <StackPanel>
+        <DockPanel Margin="{DynamicResource Gap.Bottom.2}">
+            <Button DockPanel.Dock="Right" Content="{x:Static res:Strings.Search_Cancel}" Command="{Binding CancelCommand}" Style="{DynamicResource Button.Secondary}" IsEnabled="{Binding IsScanning}" />
+            <Button DockPanel.Dock="Right" Content="{x:Static res:Strings.Timeline_Scan}" Command="{Binding ScanCommand}" Style="{DynamicResource Button.Secondary}" Margin="{DynamicResource Gap.Right.2}" />
+            <TextBlock Text="{x:Static res:Strings.Timeline_Title}" Style="{DynamicResource Text.Subtitle}" VerticalAlignment="Center" />
+        </DockPanel>
+        <TextBlock Text="{x:Static res:Strings.Timeline_JumpLabel}" Style="{DynamicResource Text.Caption}" />
+        <DockPanel Margin="{DynamicResource Gap.Bottom.2}">
+            <Button DockPanel.Dock="Right" Content="{x:Static res:Strings.Log_Go}" Command="{Binding JumpCommand}" Style="{DynamicResource Button.Secondary}" Margin="{DynamicResource Gap.Left.2}" />
+            <TextBox Text="{Binding TargetTime, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="{x:Static res:Strings.Timeline_JumpLabel}">
+                <TextBox.InputBindings><KeyBinding Key="Enter" Command="{Binding JumpCommand}" /></TextBox.InputBindings>
+            </TextBox>
+        </DockPanel>
+        <TextBlock Text="{Binding Status}" Style="{DynamicResource Text.Caption}" TextWrapping="Wrap" />
+        <TextBlock Text="{Binding Error}" Style="{DynamicResource Text.Error}" TextWrapping="Wrap" />
+        <ProgressBar Maximum="100" Value="{Binding Percent, Mode=OneWay}" Visibility="{Binding IsScanning, Converter={StaticResource ScanningVisibility}}" Margin="{DynamicResource Gap.Bottom.2}" />
+        <TextBlock Text="{Binding IntervalDescription}" Style="{DynamicResource Text.Caption}" />
+        <ListBox ItemsSource="{Binding Buckets}" Height="300" AutomationProperties.Name="{x:Static res:Strings.Timeline_Title}">
+            <ListBox.ItemTemplate>
+                <DataTemplate>
+                    <Button Command="{Binding DataContext.SelectBucketCommand, RelativeSource={RelativeSource AncestorType=ListBox}}" CommandParameter="{Binding}" IsEnabled="{Binding HasLines}" Style="{DynamicResource Button.Secondary}" HorizontalContentAlignment="Stretch">
+                        <StackPanel>
+                            <DockPanel>
+                                <TextBlock DockPanel.Dock="Right" Text="{Binding CountLabel}" Margin="{DynamicResource Gap.Left.2}" />
+                                <TextBlock Text="{Binding Label}" />
+                            </DockPanel>
+                            <ProgressBar Maximum="{Binding Maximum, Mode=OneWay}" Value="{Binding Count, Mode=OneWay}" />
+                        </StackPanel>
+                    </Button>
+                </DataTemplate>
+            </ListBox.ItemTemplate>
+        </ListBox>
+    </StackPanel>
+</UserControl>

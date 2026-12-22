@@ -161,6 +161,7 @@ impl MatchStore {
 
 pub struct SearchCursor {
     session_identity: usize,
+    length: u64,
     cancelled: AtomicBool,
     state: Mutex<SearchState>,
 }
@@ -211,6 +212,7 @@ impl SearchCursor {
         let overlap = query.chars().count().saturating_mul(4).saturating_add(16);
         Ok(Self {
             session_identity: session as *const FileSession as usize,
+            length: session.length(),
             cancelled: AtomicBool::new(false),
             state: Mutex::new(SearchState {
                 regex,
@@ -249,8 +251,13 @@ impl SearchCursor {
         if self.session_identity != session as *const FileSession as usize {
             return Err(io::Error::other("Search belongs to a different file"));
         }
+        if self.length != session.length() {
+            return Err(io::Error::other(
+                "The file snapshot changed. Run the search again.",
+            ));
+        }
         let mut state = self.state()?;
-        let result = state.scan(session, &self.cancelled);
+        let result = state.scan(session, self.length, &self.cancelled);
         if result.is_err() || state.complete || self.cancelled.load(Ordering::Relaxed) {
             state.pending = Vec::new();
         }
@@ -289,11 +296,16 @@ impl SearchState {
         }
     }
 
-    fn scan(&mut self, session: &FileSession, cancelled: &AtomicBool) -> io::Result<()> {
+    fn scan(
+        &mut self,
+        session: &FileSession,
+        length: u64,
+        cancelled: &AtomicBool,
+    ) -> io::Result<()> {
         if self.complete || cancelled.load(Ordering::Relaxed) {
             return Ok(());
         }
-        let mut buffer = vec![0; CHUNK_BYTES];
+        let mut buffer = vec![0; (length - self.offset).min(CHUNK_BYTES as u64) as usize];
         let start = self.offset;
         let count = session.read(start, &mut buffer)?;
         let bytes = &buffer[..count];
@@ -329,7 +341,7 @@ impl SearchState {
         }
         self.pending.extend_from_slice(&bytes[segment..]);
         self.previous_cr = format.ends_with_cr(bytes);
-        if self.offset == session.length() {
+        if self.offset == length {
             if self.line_start < self.offset {
                 self.finish_line(cancelled)?;
             }

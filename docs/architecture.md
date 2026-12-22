@@ -8,7 +8,8 @@ The viewer horizontally scrolls long lines and retrieves bounded portions of exc
 lines. Large-file navigation and all four Phase 1 performance targets were verified on a 10 GiB log.
 Phase 2 provides Find, incremental cancellable search results, next/previous navigation and in-view
 match highlighting. Phase 3 includes include/exclude text or regex filters, labeled log levels,
-custom highlight rules and per-file bookmarks and notes.
+custom highlight rules, per-file bookmarks and notes, timestamp jumps and a timeline. Phase 4
+provides live following with pause/resume and recovery from rotation and truncation.
 
 ## Decided
 
@@ -26,14 +27,20 @@ custom highlight rules and per-file bookmarks and notes.
 
 1. **Core** (`src/Cinder.Core`, Rust, a Cargo workspace member at the repo root). Built as a `cdylib`
    (`cinder_core.dll`) and an `rlib` so `cargo test` works. File access, line indexing, search and
-   tailing live here. `FileSession` owns a read-only file and its original length, and provides bounded
+   tailing live here. `FileSession` owns a read-only file and its observed snapshot length, and provides bounded
    byte reads. `TextFormat` detects BOMs, BOM-less UTF-16 zero-byte patterns, valid UTF-8 prefixes and
    Windows-1252 fallback in a 64 KiB sample. Ambiguous BOM-less files may need an override. `LineIndex`
    scans one bounded chunk at a time and stores sparse byte-offset checkpoints. Automatic line-ending
    handling accepts LF and CRLF, while a manual mode uses only its selected delimiter.
    On Windows, the core maps short-lived read-only windows when the original file can be reopened
-   with write/delete sharing denied, and uses bounded reads when it cannot. A detected file change
-   ends the current operation with a reopen message. No UI concepts.
+   with write/delete sharing denied, and uses bounded reads when it cannot. Reads stay within the
+   observed length even when a writer appends; bounded head/tail samples validate the original
+   snapshot on observed growth. Refresh updates the length and extends the sparse index, retracting
+   a provisional final line and rewinding an incomplete UTF-16 code unit when needed. Refresh
+   compares the open handle identity to the current path (Windows volume serial and file index),
+   length, modification time and bounded samples. It reports missing, unchanged, appended or
+   replaced content. An in-place rewrite that preserves metadata and all sampled bytes may go
+   undetected. No UI concepts.
    `SearchCursor` scans the same file snapshot sequentially in bounded chunks, independently of
    the index. `search_text` decodes source windows and maps UTF-8 regex match positions back to
    original byte offsets. Literal search uses overlaps to inspect lines of arbitrary length;
@@ -42,6 +49,10 @@ custom highlight rules and per-file bookmarks and notes.
    in a temporary Rust-owned result file and paged by ordinal or visible line range. Filter modes
    reuse the same scanner and result store, recording one result per completed included line
    (32 bytes per record). A lower-bound lookup maps original line numbers to result ordinals.
+   `TimestampCursor` scans 256 KiB chunks and a 1 KiB source prefix per line, returning bounded
+   pages of original line numbers and UTC microseconds. It recognizes ISO-style leading
+   timestamps with optional fractions and Z/numeric offsets. Zone-free timestamps are UTC.
+   Search and timestamp cursors are bound to their original snapshot length.
 2. **Interop** (`src/Cinder.App/Interop/NativeCore.cs`). One `[LibraryImport]` method per export. No
    logic: convert, call, convert back.
 3. **App** (`src/Cinder.App`, WPF on .NET 10). `ShellViewModel` owns the current log document and
@@ -68,6 +79,18 @@ custom highlight rules and per-file bookmarks and notes.
    highlights. Rules and annotations persist as per-file JSON under local app data using a hash of
    the canonical case-insensitive path. Annotations are tied to original line numbers; relocation
    after file changes is not implemented.
+   `Features/Timeline` incrementally aggregates timestamps into at most 120 minute-based aligned
+   intervals, widening the interval as the range grows. It navigates to the first original line in
+   a clicked interval, or streams a separate cancellable scan to find the nearest timestamp to an
+   entered time, including unordered logs.
+   The log viewer follow loop polls about every 500 ms, extends indexing on append and moves to
+   the latest indexed viewport. Pause and explicit navigation stop polling and auto-scroll. Following
+   uses the full viewport, clears snapshot search/filter/timeline results on start, and invalidates
+   obsolete results on append.
+   `ShellViewModel` retries a missing or temporarily unavailable replacement while following, and
+   opens a new document when a rotation or truncation invalidates the current index. The current
+   format overrides and path-based annotations are retained; a warning identifies that the stored
+   original line numbers may now refer to different content.
    `RecentFilesStore` persists successful opens under local app data. Async session methods run
    bounded native operations off the UI thread, and the managed safe handle releases the Rust session.
 
@@ -83,12 +106,14 @@ Rules for every export (also in the header comment of `src/Cinder.Core/src/lib.r
   `cinder_*_free` function. The app never frees Rust memory, and Rust never frees .NET memory.
 - **Strings are UTF-8 pointer plus length**, never NUL-terminated.
 - **Versioning:** `ABI_VERSION` in `lib.rs` and `NativeCore.ExpectedAbiVersion` change together on any
-  change the app must know about. `App.OnStartup` refuses to start on a mismatch. Version 7 supports
+  change the app must know about. `App.OnStartup` refuses to start on a mismatch. Version 8 supports
   session open/free with format selection and metadata, bounded reads, incremental indexing, indexed
   line slices, and search handles with incremental steps, progress, result pages, visible match
   ranges and cancellation. The app passes the originating file session to each search step and
   releases the search handle when its results are obsolete. Include/exclude flags and the line
-  lower-bound export support filtered line paging and original-line lookup.
+  lower-bound export support filtered line paging and original-line lookup. Timestamp cursor
+  exports return bounded records and progress. The session refresh export returns a change kind
+  and the current snapshot length.
 - **Errors** are returned as codes. `cinder_last_error` copies the UTF-8 error message into a caller-owned
   buffer on the same thread, before the next operation. `NativeCore` turns a failed status into
   `CoreException` on the managed side.
@@ -134,3 +159,7 @@ following, and the Preferences-driven appearance settings.
 - Filter, level and annotation tests cover include/exclude modes, original-number navigation,
   partial results, encoded long-line levels, custom rules, and persistence. Main window snapshots
   include filter and annotation states.
+
+- Timestamp and live tests cover ordered/unordered timestamps, encoded scanning, bounded pages,
+  bucket widening, navigation and cancellation; append with partial lines, split UTF-16/CRLF,
+  pause/resume, rotation, missing paths, truncation/regrowth and retry after a transient open error.

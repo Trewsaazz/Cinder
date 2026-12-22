@@ -4,7 +4,8 @@
              xmlns:res="clr-namespace:Cinder.App.Resources"
              xmlns:search="clr-namespace:Cinder.App.Features.Search"
              xmlns:filter="clr-namespace:Cinder.App.Features.Filters"
-             xmlns:marks="clr-namespace:Cinder.App.Features.Annotations">
+             xmlns:marks="clr-namespace:Cinder.App.Features.Annotations"
+             xmlns:timeline="clr-namespace:Cinder.App.Features.Timeline">
     <UserControl.Resources>
         <BooleanToVisibilityConverter x:Key="IndexVisibility" />
     </UserControl.Resources>
@@ -43,9 +44,13 @@
                       SelectedValue="{Binding LineModeChoice}" AutomationProperties.Name="{x:Static res:Strings.Log_FormatLineEndings}" />
             <Button Content="{x:Static res:Strings.Log_FormatApply}" Command="{Binding ApplyFormatCommand}"
                     Style="{DynamicResource Button.Secondary}" Margin="{DynamicResource Gap.Left.2}" />
+            <Button Content="{Binding FollowAction}" Command="{Binding ToggleFollowCommand}" Style="{DynamicResource Button.Secondary}" Margin="{DynamicResource Gap.Left.3}" />
+            <Button Content="{x:Static res:Strings.Timeline_Title}" Command="{Binding Timeline.ShowCommand}" Style="{DynamicResource Button.Secondary}" Margin="{DynamicResource Gap.Left.3}" />
         </StackPanel>
         <filter:FilterView DockPanel.Dock="Top" DataContext="{Binding Filter}" Visibility="{Binding IsVisible, Converter={StaticResource IndexVisibility}}" Margin="{DynamicResource Gap.Bottom.3}" />
         <StackPanel DockPanel.Dock="Bottom" Margin="{DynamicResource Gap.Top.2}">
+            <TextBlock Text="{Binding FollowWarning}" Visibility="{Binding HasFollowWarning, Converter={StaticResource IndexVisibility}}" Style="{DynamicResource Text.Caption}" TextWrapping="Wrap" />
+            <TextBlock Text="{Binding FollowStatus}" Visibility="{Binding HasFollowStatus, Converter={StaticResource IndexVisibility}}" Style="{DynamicResource Text.Caption}" TextWrapping="Wrap" />
             <TextBlock Text="{Binding IndexError}" Style="{DynamicResource Text.Error}" TextWrapping="Wrap" />
             <StackPanel Visibility="{Binding HasLongLines, Converter={StaticResource IndexVisibility}}"
                         Margin="{DynamicResource Gap.Bottom.2}">
@@ -66,6 +71,7 @@
                 <ProgressBar Value="{Binding ProgressPercent, Mode=OneWay}" Maximum="100" VerticalAlignment="Center" />
             </DockPanel>
         </StackPanel>
+        <timeline:TimelineView DockPanel.Dock="Right" Width="310" Margin="{DynamicResource Gap.Left.3}" DataContext="{Binding Timeline}" Visibility="{Binding IsVisible, Converter={StaticResource IndexVisibility}}" />
         <marks:AnnotationView DockPanel.Dock="Right" Width="290" Margin="{DynamicResource Gap.Left.3}" DataContext="{Binding Annotations}"
                               Visibility="{Binding IsVisible, Converter={StaticResource IndexVisibility}}" />
         <search:SearchView x:Name="FindPanel" DockPanel.Dock="Right" Width="320" Margin="{DynamicResource Gap.Left.3}"

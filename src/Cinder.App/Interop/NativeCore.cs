@@ -11,7 +11,37 @@ namespace Cinder.App.Interop;
 internal static partial class NativeCore
 {
     // The version of the C API this app was written against; keep in step with ABI_VERSION in lib.rs.
-    public const uint ExpectedAbiVersion = 7;
+    public const uint ExpectedAbiVersion = 8;
+
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct NativeTimestampRecord { public ulong Line; public long UnixMicros; }
+    [StructLayout(LayoutKind.Sequential)]
+    private struct NativeTimestampProgress { public ulong BytesScanned; public uint Complete; }
+
+    [LibraryImport("cinder_core", EntryPoint = "cinder_timestamp_new")]
+    private static partial int TimestampNewNative(SessionHandle session, out nint cursor);
+    [LibraryImport("cinder_core", EntryPoint = "cinder_timestamp_step")]
+    private static unsafe partial int TimestampStepNative(SessionHandle session, TimestampHandle cursor,
+        NativeTimestampRecord* records, nuint capacity, out NativeTimestampProgress progress, out nuint written);
+    [LibraryImport("cinder_core", EntryPoint = "cinder_timestamp_free")]
+    internal static partial void FreeTimestamp(nint cursor);
+
+    public static TimestampHandle NewTimestamp(SessionHandle session)
+    {
+        Check(TimestampNewNative(session, out var cursor));
+        return new TimestampHandle(cursor);
+    }
+
+    public static unsafe (ulong BytesScanned, bool Complete, NativeTimestampRecord[] Records) TimestampStep(SessionHandle session, TimestampHandle cursor)
+    {
+        var records = new NativeTimestampRecord[512];
+        fixed (NativeTimestampRecord* pointer = records)
+        {
+            Check(TimestampStepNative(session, cursor, pointer, (nuint)records.Length, out var progress, out var written));
+            Array.Resize(ref records, checked((int)written));
+            return (progress.BytesScanned, progress.Complete != 0, records);
+        }
+    }
 
     [StructLayout(LayoutKind.Sequential)]
     internal struct NativeSearchProgress
@@ -79,6 +109,15 @@ internal static partial class NativeCore
         public ulong LineCount;
         public uint Complete;
         public uint DetectedEndings;
+    }
+
+    [LibraryImport("cinder_core", EntryPoint = "cinder_session_refresh")]
+    private static partial int RefreshNative(SessionHandle session, out uint change, out ulong length);
+
+    public static (uint Change, ulong Length) Refresh(SessionHandle session)
+    {
+        Check(RefreshNative(session, out var change, out var length));
+        return (change, length);
     }
 
     [LibraryImport("cinder_core", EntryPoint = "cinder_session_index_next")]
@@ -195,6 +234,12 @@ internal static partial class NativeCore
         }
         throw new CoreException(message);
     }
+}
+
+internal sealed class TimestampHandle : SafeHandleZeroOrMinusOneIsInvalid
+{
+    public TimestampHandle(nint value) : base(true) => SetHandle(value);
+    protected override bool ReleaseHandle() { NativeCore.FreeTimestamp(handle); return true; }
 }
 
 internal sealed class SearchHandle : SafeHandleZeroOrMinusOneIsInvalid

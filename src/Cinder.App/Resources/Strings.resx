@@ -103,4 +103,24 @@
   <data name="Annotation_Bookmarked" xml:space="preserve"><value>Bookmarked</value></data>
   <data name="Annotation_NoteDetail" xml:space="preserve"><value>Note: {0}</value></data>
   <data name="Annotation_RuleDetail" xml:space="preserve"><value>Rule: {0}</value></data>
+  <data name="Timeline_Title" xml:space="preserve"><value>Timeline</value></data>
+  <data name="Timeline_Scan" xml:space="preserve"><value>Scan</value></data>
+  <data name="Timeline_JumpLabel" xml:space="preserve"><value>Jump to time (UTC)</value></data>
+  <data name="Timeline_InvalidTime" xml:space="preserve"><value>Enter a timestamp, for example 2026-03-01 10:30:00.</value></data>
+  <data name="Timeline_Locating" xml:space="preserve"><value>Finding nearest timestamp...</value></data>
+  <data name="Timeline_Scanning" xml:space="preserve"><value>Scanning timestamps...</value></data>
+  <data name="Timeline_None" xml:space="preserve"><value>No timestamps detected.</value></data>
+  <data name="Timeline_Complete" xml:space="preserve"><value>{0:N0} timestamped lines</value></data>
+  <data name="Timeline_Nearest" xml:space="preserve"><value>Nearest timestamp on line {0:N0}</value></data>
+  <data name="Timeline_Cancelled" xml:space="preserve"><value>Timestamp scan cancelled.</value></data>
+  <data name="Timeline_Interval" xml:space="preserve"><value>Lines per {0:N0} min (UTC)</value></data>
+  <data name="Live_Follow" xml:space="preserve"><value>Follow</value></data>
+  <data name="Live_Pause" xml:space="preserve"><value>Pause follow</value></data>
+  <data name="Live_Resume" xml:space="preserve"><value>Resume follow</value></data>
+  <data name="Live_Following" xml:space="preserve"><value>Following the end of the file</value></data>
+  <data name="Live_Paused" xml:space="preserve"><value>Following paused</value></data>
+  <data name="Live_Waiting" xml:space="preserve"><value>Waiting for the log file to reappear...</value></data>
+  <data name="Live_Replacing" xml:space="preserve"><value>File replaced or truncated. Reopening...</value></data>
+  <data name="Live_Reopened" xml:space="preserve"><value>File replaced or truncated. Bookmarks and notes still refer to original line numbers for this path.</value></data>
+  <data name="Live_Retry" xml:space="preserve"><value>Waiting to retry: {0}</value></data>
 </root>

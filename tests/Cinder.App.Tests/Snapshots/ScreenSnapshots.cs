@@ -9,6 +9,7 @@ using Cinder.App.Tests.Features.LogViewer;
 using Cinder.App.Features.LogViewer;
 using Cinder.App.Features.Search;
 using Cinder.App.Features.Annotations;
+using Cinder.App.Features.Timeline;
 
 namespace Cinder.App.Tests.Snapshots;
 
@@ -47,6 +48,14 @@ public class ScreenSnapshots
     [MemberData(nameof(Themes))]
     public void MainWindow_Annotations(AppTheme theme) => RenderMainWindow(theme, "main-window-annotations");
 
+    [Theory]
+    [MemberData(nameof(Themes))]
+    public void MainWindow_Timeline(AppTheme theme) => RenderMainWindow(theme, "main-window-timeline");
+
+    [Theory]
+    [MemberData(nameof(Themes))]
+    public void MainWindow_Follow(AppTheme theme) => RenderMainWindow(theme, "main-window-follow");
+
     private static void RenderMainWindow(AppTheme theme, string screen) => Sta.Run(() =>
     {
         using var errors = new BindingErrors();
@@ -60,7 +69,18 @@ public class ScreenSnapshots
             text = "2026-12-21 12:30:00.000 ERROR Request failed: ERROR timeout\n" + text + "\n2026-12-21 12:31:00.000 ERROR Retry failed";
         if (screen is "main-window-filter" or "main-window-annotations")
             text = "2026-12-21 12:30:00.000 WARN Request timeout\n2026-12-21 12:30:01.000 ERROR Retry failed\n" + text;
+        TimestampRecord[]? timelineRecords = null;
+        if (screen == "main-window-timeline")
+        {
+            var start = new DateTimeOffset(2026, 12, 21, 12, 30, 0, TimeSpan.Zero);
+            int[] counts = [12, 47, 21, 8, 63, 49];
+            var times = counts.SelectMany((count, minute) => Enumerable.Range(0, count).Select(second => start.AddMinutes(minute).AddSeconds(second % 60))).ToArray();
+            text = string.Join('\n', times.Select((time, index) => $"{time:yyyy-MM-dd HH:mm:ss.fff} INFO  Request {index + 1:0000} completed successfully"));
+            timelineRecords = times.Select((time, index) => new TimestampRecord((ulong)index + 1, time.ToUnixTimeMilliseconds() * 1000)).ToArray();
+        }
         var session = new FakeLogSession(text);
+        if (timelineRecords is not null)
+            session.OpenTimestamp = _ => Task.FromResult<ITimestampSession>(new FakeTimestampSession([new(session.Length, true, timelineRecords)]));
         if (screen == "main-window-filter")
             session.OpenSearch = (_, _, _) => Task.FromResult<ISearchSession>(new FakeSearchSession([new(0, 1, 0, 0, ""), new(1, 2, 0, 0, "")]));
         if (screen == "main-window-search")
@@ -105,6 +125,13 @@ public class ScreenSnapshots
             marks.Note = "Investigate timeout";
             marks.SaveNoteCommand.Execute(null);
         }
+        if (screen == "main-window-timeline")
+        {
+            shell.Document!.Timeline.ShowCommand.Execute(null);
+            shell.Document.Timeline.TargetTime = "2026-12-21 12:31:00";
+            shell.Document.Timeline.ScanCommand.ExecuteAsync(null).GetAwaiter().GetResult();
+        }
+        if (screen == "main-window-follow") shell.Document!.ToggleFollowCommand.Execute(null);
         var window = new MainWindow(shell) { ShowActivated = false, Left = -10000, Top = -10000 };
         try
         {

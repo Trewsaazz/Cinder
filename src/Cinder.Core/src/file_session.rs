@@ -1,7 +1,10 @@
 use std::fs::File;
 use std::io::{self, Read, Seek, SeekFrom};
-use std::path::Path;
-use std::sync::Mutex;
+use std::path::{Path, PathBuf};
+use std::sync::{
+    Mutex,
+    atomic::{AtomicU64, Ordering},
+};
 use std::time::SystemTime;
 
 use crate::line_index::{IndexProgress, LineIndex, SCAN_BYTES};
@@ -15,11 +18,51 @@ pub struct LineSlice {
     pub written: usize,
 }
 
-/// A read-only view of the file at the length observed when it was opened.
+const SAMPLE_BYTES: u64 = 4096;
+
+#[repr(u32)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FileChange {
+    Unchanged = 0,
+    Appended = 1,
+    Replaced = 2,
+    Waiting = 3,
+}
+
+struct Snapshot {
+    modified: Option<SystemTime>,
+    head: Vec<u8>,
+    tail: Vec<u8>,
+}
+
+impl Snapshot {
+    fn capture(file: &mut File, length: u64, modified: Option<SystemTime>) -> io::Result<Self> {
+        let count = length.min(SAMPLE_BYTES) as usize;
+        let mut head = vec![0; count];
+        let mut tail = vec![0; count];
+        file.seek(SeekFrom::Start(0))?;
+        file.read_exact(&mut head)?;
+        file.seek(SeekFrom::Start(length - count as u64))?;
+        file.read_exact(&mut tail)?;
+        Ok(Self {
+            modified,
+            head,
+            tail,
+        })
+    }
+
+    fn matches(&self, file: &mut File, length: u64) -> io::Result<bool> {
+        let current = Self::capture(file, length, None)?;
+        Ok(self.head == current.head && self.tail == current.tail)
+    }
+}
+
+/// A read-only snapshot with an explicitly refreshable length and a sparse line index.
 pub struct FileSession {
     file: Mutex<File>,
-    length: u64,
-    modified: Option<SystemTime>,
+    path: PathBuf,
+    length: AtomicU64,
+    snapshot: Mutex<Snapshot>,
     index: Mutex<LineIndex>,
     format: TextFormat,
 }
@@ -37,19 +80,24 @@ impl FileSession {
         let mut prefix = vec![0; metadata.len().min(DETECTION_BYTES as u64) as usize];
         file.read_exact(&mut prefix)?;
         let format = TextFormat::detect(&prefix, metadata.len() == prefix.len() as u64, options);
+        let snapshot = Snapshot::capture(&mut file, metadata.len(), metadata.modified().ok())?;
+        if !prefix.starts_with(&snapshot.head) {
+            return Err(changed_error());
+        }
         let session = Self {
             file: Mutex::new(file),
-            length: metadata.len(),
-            modified: metadata.modified().ok(),
+            path: path.to_owned(),
+            length: AtomicU64::new(metadata.len()),
+            snapshot: Mutex::new(snapshot),
             index: Mutex::new(LineIndex::new(format)),
             format,
         };
-        session.check_snapshot(&session.file.lock().unwrap())?;
+        session.check_snapshot(&mut session.file.lock().unwrap())?;
         Ok(session)
     }
 
     pub fn length(&self) -> u64 {
-        self.length
+        self.length.load(Ordering::Acquire)
     }
 
     pub fn format(&self) -> TextFormat {
@@ -62,12 +110,15 @@ impl FileSession {
     }
 
     fn read_buffer(&self, offset: u64, buffer: &mut [u8], mapping: bool) -> io::Result<usize> {
-        let count = self.length.saturating_sub(offset).min(buffer.len() as u64) as usize;
         let mut file = self
             .file
             .lock()
             .map_err(|_| io::Error::other("File session is unavailable"))?;
-        self.check_snapshot(&file)?;
+        self.check_snapshot(&mut file)?;
+        let count = self
+            .length()
+            .saturating_sub(offset)
+            .min(buffer.len() as u64) as usize;
         if count == 0 {
             return Ok(0);
         }
@@ -75,18 +126,81 @@ impl FileSession {
             file.seek(SeekFrom::Start(offset))?;
             file.read_exact(&mut buffer[..count])?;
         }
-        self.check_snapshot(&file)?;
+        self.check_snapshot(&mut file)?;
         Ok(count)
     }
 
-    fn check_snapshot(&self, file: &File) -> io::Result<()> {
+    fn check_snapshot(&self, file: &mut File) -> io::Result<()> {
         let metadata = file.metadata()?;
-        if metadata.len() != self.length || metadata.modified().ok() != self.modified {
-            return Err(io::Error::other(
-                "The file changed while open. Reopen it to update the view.",
-            ));
+        let length = self.length();
+        let snapshot = self.snapshot.lock().map_err(|_| changed_error())?;
+        if metadata.len() < length
+            || (metadata.len() == length && metadata.modified().ok() != snapshot.modified)
+        {
+            return Err(changed_error());
+        }
+        // While a writer appends, keep reading only the captured prefix of the file. Check its
+        // boundary samples before accepting a changed length, so rapid truncate/regrow is caught.
+        if metadata.len() > length && !snapshot.matches(file, length)? {
+            return Err(changed_error());
         }
         Ok(())
+    }
+
+    pub fn refresh(&self) -> io::Result<FileChange> {
+        // Use the same lock order as index_next (index -> file -> snapshot).
+        let mut index = self
+            .index
+            .lock()
+            .map_err(|_| io::Error::other("Line index is unavailable"))?;
+        let mut file = self
+            .file
+            .lock()
+            .map_err(|_| io::Error::other("File session is unavailable"))?;
+        let current = match File::open(&self.path) {
+            Ok(file) => file,
+            Err(error) if error.kind() == io::ErrorKind::NotFound => {
+                return Ok(FileChange::Waiting);
+            }
+            Err(error) => return Err(error),
+        };
+        if !same_file(&file, &current)? {
+            return Ok(FileChange::Replaced);
+        }
+        let metadata = file.metadata()?;
+        let old_length = self.length();
+        let length = metadata.len();
+        let modified = metadata.modified().ok();
+        let mut snapshot = self.snapshot.lock().map_err(|_| changed_error())?;
+        if length < old_length
+            || !snapshot.matches(&mut file, old_length)?
+            || (length == old_length && modified != snapshot.modified)
+            || (old_length == 0 && length != 0)
+        {
+            return Ok(FileChange::Replaced);
+        }
+        if length == old_length {
+            return Ok(FileChange::Unchanged);
+        }
+        let updated = Snapshot::capture(&mut file, length, modified)?;
+        if file.metadata()?.len() < length || !snapshot.matches(&mut file, old_length)? {
+            return Ok(FileChange::Replaced);
+        }
+        // If a UTF-16 code unit was incomplete at the previous EOF, rescan that byte with its
+        // appended partner. Recover CR context from the preceding complete code unit.
+        let rewind = self.format.unit_bytes() == 2 && old_length % 2 != 0;
+        let previous_cr = if rewind && old_length >= 3 {
+            let mut pair = [0; 2];
+            file.seek(SeekFrom::Start(old_length - 3))?;
+            file.read_exact(&mut pair)?;
+            self.format.ends_with_cr(&pair)
+        } else {
+            false
+        };
+        index.extend(old_length, rewind, previous_cr);
+        *snapshot = updated;
+        self.length.store(length, Ordering::Release);
+        Ok(FileChange::Appended)
     }
 
     pub fn index_next(&self) -> io::Result<IndexProgress> {
@@ -98,11 +212,11 @@ impl FileSession {
             let mut buffer = vec![
                 0;
                 SCAN_BYTES.min(
-                    self.length.saturating_sub(index.progress().bytes_scanned) as usize
+                    self.length().saturating_sub(index.progress().bytes_scanned) as usize
                 )
             ];
             let count = self.read_buffer(index.progress().bytes_scanned, &mut buffer, true)?;
-            index.scan(&buffer[..count], self.length);
+            index.scan(&buffer[..count], self.length());
         }
         Ok(index.progress())
     }
@@ -263,6 +377,38 @@ impl FileSession {
     }
 }
 
+fn changed_error() -> io::Error {
+    io::Error::other(
+        "The file changed while open. Reopen it or resume following to update the view.",
+    )
+}
+
+#[cfg(windows)]
+fn same_file(first: &File, second: &File) -> io::Result<bool> {
+    use std::os::windows::io::{AsRawHandle, RawHandle};
+    // BY_HANDLE_FILE_INFORMATION contains 13 DWORDs, including FILETIMEs (two DWORDs each).
+    #[link(name = "kernel32")]
+    unsafe extern "system" {
+        fn GetFileInformationByHandle(file: RawHandle, info: *mut u32) -> i32;
+    }
+    let identity = |file: &File| -> io::Result<[u32; 3]> {
+        let mut info = [0u32; 13];
+        if unsafe { GetFileInformationByHandle(file.as_raw_handle(), info.as_mut_ptr()) } == 0 {
+            return Err(io::Error::last_os_error());
+        }
+        Ok([info[7], info[11], info[12]])
+    };
+    Ok(identity(first)? == identity(second)?)
+}
+
+#[cfg(unix)]
+fn same_file(first: &File, second: &File) -> io::Result<bool> {
+    use std::os::unix::fs::MetadataExt;
+    let first = first.metadata()?;
+    let second = second.metadata()?;
+    Ok((first.dev(), first.ino()) == (second.dev(), second.ino()))
+}
+
 #[cfg(windows)]
 fn try_mapped_read(file: &File, offset: u64, buffer: &mut [u8]) -> bool {
     use memmap2::MmapOptions;
@@ -350,6 +496,82 @@ mod tests {
         fn drop(&mut self) {
             let _ = std::fs::remove_file(&self.0);
         }
+    }
+
+    #[test]
+    fn refreshing_appends_reuses_index_and_recounts_unterminated_line() {
+        let fixture = Fixture::new();
+        std::fs::write(&fixture.0, b"first\r\npartial\r").unwrap();
+        let session = FileSession::open(&fixture.0, FormatOptions::default()).unwrap();
+        let original = session.index_next().unwrap();
+        assert_eq!(original.line_count, 2);
+        let mut writer = std::fs::OpenOptions::new()
+            .append(true)
+            .open(&fixture.0)
+            .unwrap();
+        writer.write_all(b"\nlast").unwrap();
+        writer.flush().unwrap();
+        let mut bytes = [0; 16];
+        assert_eq!(session.read_line(0, &mut bytes).unwrap(), (5, false));
+        assert_eq!(session.refresh().unwrap(), FileChange::Appended);
+        assert_eq!(
+            session.index.lock().unwrap().progress().bytes_scanned,
+            original.bytes_scanned
+        );
+        let updated = session.index_next().unwrap();
+        assert_eq!(updated.line_count, 3);
+        assert_eq!(session.read_line(1, &mut bytes).unwrap(), (7, false));
+        assert_eq!(&bytes[..7], b"partial");
+        assert_eq!(session.read_line(2, &mut bytes).unwrap(), (4, false));
+        assert_eq!(&bytes[..4], b"last");
+        assert_eq!(session.refresh().unwrap(), FileChange::Unchanged);
+    }
+
+    #[test]
+    fn refresh_rewinds_a_split_utf16_code_unit_and_preserves_crlf() {
+        let fixture = Fixture::new();
+        let mut bytes: Vec<u8> = std::iter::once(0xfeff)
+            .chain("first\r".encode_utf16())
+            .flat_map(u16::to_le_bytes)
+            .collect();
+        bytes.push(10);
+        std::fs::write(&fixture.0, bytes).unwrap();
+        let session = FileSession::open(&fixture.0, FormatOptions::default()).unwrap();
+        let original = session.index_next().unwrap();
+        let mut writer = std::fs::OpenOptions::new()
+            .append(true)
+            .open(&fixture.0)
+            .unwrap();
+        writer.write_all(&[0, b'x', 0]).unwrap();
+        writer.flush().unwrap();
+        assert_eq!(session.refresh().unwrap(), FileChange::Appended);
+        assert_eq!(
+            session.index.lock().unwrap().progress().bytes_scanned,
+            original.bytes_scanned - 1
+        );
+        assert_eq!(session.index_next().unwrap().line_count, 2);
+        let mut text = [0; 16];
+        assert_eq!(session.read_line(0, &mut text).unwrap(), (10, false));
+        assert_eq!(session.read_line(1, &mut text).unwrap(), (2, false));
+        assert_eq!(&text[..2], &[b'x', 0]);
+    }
+
+    #[test]
+    fn refresh_detects_rotation_waiting_truncation_and_regrowth() {
+        let fixture = Fixture::new();
+        let rotated = Fixture::new();
+        std::fs::write(&fixture.0, b"first\n").unwrap();
+        let session = FileSession::open(&fixture.0, FormatOptions::default()).unwrap();
+        std::fs::rename(&fixture.0, &rotated.0).unwrap();
+        assert_eq!(session.refresh().unwrap(), FileChange::Waiting);
+        std::fs::write(&fixture.0, b"other\n").unwrap();
+        assert_eq!(session.refresh().unwrap(), FileChange::Replaced);
+        let replacement = FileSession::open(&fixture.0, FormatOptions::default()).unwrap();
+        std::fs::write(&fixture.0, b"x").unwrap();
+        assert_eq!(replacement.refresh().unwrap(), FileChange::Replaced);
+        let replacement = FileSession::open(&fixture.0, FormatOptions::default()).unwrap();
+        std::fs::write(&fixture.0, b"different larger\n").unwrap();
+        assert_eq!(replacement.refresh().unwrap(), FileChange::Replaced);
     }
 
     #[test]

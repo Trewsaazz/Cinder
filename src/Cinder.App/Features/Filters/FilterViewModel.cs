@@ -9,7 +9,7 @@ using System.Diagnostics;
 namespace Cinder.App.Features.Filters;
 
 internal sealed partial class FilterViewModel(ILogSession file, Func<ulong> indexedCount,
-    Func<bool, Task> refresh, Action resumeIndex) : ObservableObject, IDisposable
+    Func<bool, Task> refresh, Action resumeIndex, Action? beginInspect = null) : ObservableObject, IDisposable
 {
     private ISearchSession? _cursor;
     private CancellationTokenSource? _scan;
@@ -33,7 +33,7 @@ internal sealed partial class FilterViewModel(ILogSession file, Func<ulong> inde
     public string ButtonLabel => IsActive ? Strings.Filter_Active : Strings.Filter_Title;
     public string AvailableDescription => string.Format(Strings.Filter_Available, Count);
 
-    [RelayCommand] private void Show() => IsVisible = !IsVisible;
+    [RelayCommand] private void Show() { beginInspect?.Invoke(); IsVisible = !IsVisible; }
     [RelayCommand] private void Cancel() => _scan?.Cancel();
     [RelayCommand] private async Task ClearAsync()
     {
@@ -45,6 +45,7 @@ internal sealed partial class FilterViewModel(ILogSession file, Func<ulong> inde
     private async Task ApplyAsync()
     {
         if (_disposed) return;
+        beginInspect?.Invoke();
         Reset();
         var query = Query;
         using var operation = new CancellationTokenSource();
@@ -158,5 +159,6 @@ internal sealed partial class FilterViewModel(ILogSession file, Func<ulong> inde
         IsActive = false; IsScanning = false; Count = 0; Percent = 0; Status = null; Error = null;
     }
 
+    public void Invalidate() => Reset();
     public void Dispose() { _disposed = true; Reset(); }
 }
