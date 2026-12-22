@@ -7,7 +7,8 @@ access and a sparse line index through the C API, and a WPF file-opening workflo
 background indexing, a virtual line view and navigation, encoding detection and overrides, and
 horizontal long-line navigation, Find with incremental search results and match highlighting,
 include/exclude filtering, labeled log levels, custom highlight rules, per-file bookmarks and notes,
-timestamp navigation and timeline, live following with pause/resume, and rotation/truncation recovery.
+timestamp navigation and timeline, live following with pause/resume, rotation/truncation recovery,
+and Appearance preferences with 29 themes, a custom theme editor and Windows theme following.
 Phase 1 performance targets were measured and met on a 10 GiB log
 (see [docs/performance.md](docs/performance.md)). The stack is Rust core + C API + WPF on .NET 10
 (decided 2026-12-20, see
@@ -123,7 +124,8 @@ Pay particular attention to:
 - Correct reporting of progress, results and execution timings.
 
 Build everything with `dotnet build Cinder.slnx`: the app project runs `cargo build` first, so the Rust DLL
-is always current. Run the tests with `./eng/run-tests.ps1` (`cargo test` plus the app tests) and look at UI
+is always current. Run only the tests relevant to the change unless the user asks for the full suite.
+Use filtered `cargo test` or the built app test executable with `--filter-class` as applicable. Look at UI
 changes with `./eng/snapshots.ps1` (see [docs/snapshots.md](docs/snapshots.md)). Rust needs the MSVC
 linker (Visual Studio Build Tools).
 

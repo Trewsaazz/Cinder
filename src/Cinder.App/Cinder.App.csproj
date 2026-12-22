@@ -62,6 +62,8 @@
     <Resource Include="..\..\third_party\fonts\**\*.ttf"
               Exclude="..\..\third_party\fonts\google-sans-flex\source\*.ttf"
               Link="Theming\Fonts\%(Filename)%(Extension)" Visible="false" />
+    <None Include="..\..\third_party\FireStudio\LICENSE" Link="licenses\FireStudio\LICENSE"
+          CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <None Include="..\..\third_party\fonts\**\OFL.txt" Link="licenses\%(RecursiveDir)OFL.txt"
           CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>

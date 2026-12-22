@@ -119,7 +119,7 @@
                                                FontFamily="{DynamicResource Font.Code}" FontSize="{DynamicResource FontSize.Code}">
                                         <TextBlock.Style>
                                             <Style TargetType="TextBlock">
-                                                <Setter Property="Foreground" Value="{DynamicResource Brush.Status.Neutral}" />
+                                                <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Muted}" />
                                                 <Style.Triggers>
                                                     <DataTrigger Binding="{Binding Line.Level}" Value="Info"><Setter Property="Foreground" Value="{DynamicResource Brush.Status.Info}" /></DataTrigger>
                                                     <DataTrigger Binding="{Binding Line.Level}" Value="Warning"><Setter Property="Foreground" Value="{DynamicResource Brush.Status.Warning}" /></DataTrigger>

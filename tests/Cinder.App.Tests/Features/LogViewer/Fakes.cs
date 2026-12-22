@@ -49,6 +49,8 @@ internal sealed class FakeLogSessionFactory : ILogSessionFactory
 
 internal sealed class FakeDialogService : IDialogService
 {
+    public bool PreferencesShown { get; private set; }
+    public void ShowPreferences() => PreferencesShown = true;
     public string? Selected { get; set; }
     public string? SelectLogFile() => Selected;
 }

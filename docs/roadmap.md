@@ -31,7 +31,7 @@ when its acceptance criteria are met (AGENTS.md).
       (commit `de8a6de`, 2026-12-20). Debug and Release both built, checked generated palettes and
       passed the Rust and app test suites. Release uploaded the app artifact. Snapshot tests are run separately.
 - [x] Theming code copied from FireStudio, so the generated palettes are used by the app (data grid,
-      SQL editor, docking and the custom-theme editor left out on purpose)
+      SQL editor and docking remain outside Cinder)
 - [x] Screen snapshot tooling: `eng/snapshots.ps1`, `Snapshot` harness, [snapshots.md](snapshots.md),
       with welcome, open log, indexing, long-line, search, filter, annotation, timeline and follow
       states of the main window
@@ -76,9 +76,10 @@ when its acceptance criteria are met (AGENTS.md).
 
 ## Phase 6: ship it
 
-- [ ] Preferences (theme, density, fonts, ligatures), English and Spanish. Palette switching through
-      `ThemeService`, compact density resources, bundled fonts and the English string resource file
-      exist; the Preferences UI, persisted settings and Spanish translation are still pending.
+- [x] Theme preferences with all 29 FireStudio palettes, Windows following, a custom theme maker,
+      live preview, contrast checks and saved selections
+- [ ] Density, font and ligature preferences and Spanish translation. Compact density resources,
+      bundled fonts and English strings exist.
 - [ ] Licensing and account flow, as FireStudio's
 - [ ] Installer and Microsoft Store package, logo and store art
 - [ ] Listing on the EASystems website, release notes

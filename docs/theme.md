@@ -17,7 +17,7 @@ Decided on 2026-12-02 for FireStudio. Change it here first, then in code.
 
 Weightless uses tonal surfaces, generous corners and restrained motion. The window canvas separates
 tool and document islands. Google Sans Flex carries the interface, and JetBrains Mono carries SQL and
-fixed-width values. Phoenix is the flagship palette. All supported themes follow the same component rules.
+fixed-width values. Forge is the default palette. All supported themes follow the same component rules.
 
 - Reserve the accent for selection, focus and links. Primary buttons use a neutral inverted fill.
 - Use tonal surfaces and reserve hairlines for adjacent areas that need a boundary. Keep shadows on
@@ -44,7 +44,8 @@ fixed-width values. Phoenix is the flagship palette. All supported themes follow
 
 ## 3. Themes
 
-- **Phoenix** (dark, flagship): warm charcoal islands, pink accent and flame activity colours.
+- **Forge** (default dark) uses graphite panels and orange accents.
+- **Ignition** (default light) uses a cool canvas, white panels and red accents.
 - **Merlot** (dark): near-black canvas tinted with wine, panels one
   step lighter, lit burgundy accent.
 - **Linen** (light): warm off-white. Never pure white as a background; white only for inputs
@@ -64,10 +65,11 @@ fixed-width values. Phoenix is the flagship palette. All supported themes follow
 - **Sandstone** (light): sand and stone with a terracotta accent.
 - **Sage** (light): natural white and botanical green with a sage accent.
 - **Rosewater** (light): blush white and warm grey with a dusty-rose accent.
-- Preferences: a picker of swatches, Dark themes above Light ones (each swatch is a miniature window
-  drawn from that theme's own palette). Phoenix leads the Dark group. New installations use Phoenix
-  after the rollout and saved choices are preserved. Burgundy stays the brand colour. Each theme
-  carries its own accent. **Follow Windows theme** switches between Forge (dark) and Ignition
+- The accessible collection adds Carbon, Onyx, Crimson, Espresso, Solstice, Paper, Lilac, Aqua,
+  Glacier and Olive.
+- **File > Preferences** (`Ctrl+,`) opens Appearance. The swatches show Forge and Ignition first,
+  then the other dark and light themes. Choosing one applies it immediately and saves the choice.
+  **Follow Windows theme** switches between Forge (dark) and Ignition
   (light) as Windows' app mode changes while preserving the saved manual or custom theme.
 - Neutrals are tinted with the accent hue at very low saturation (4–8 %).
 - Solid window background (no Mica). The app ignores the Windows accent colour.
@@ -98,13 +100,14 @@ fixed-width values. Phoenix is the flagship palette. All supported themes follow
 committed and carries a "GENERATED" header; a test fails if it differs from what the JSON generates.
 `Typography.xaml` stays hand-written, because its font families are pack URIs.
 
-Preferences > Appearance > Make your own theme opens a resizable visual editor. The user can start
-from any built-in theme and edit the seven seed colours and SQL syntax colours with a colour wheel,
-saturation and brightness, HEX or RGB. A local application sample and SQL editor reflect draft
-changes, with click-to-edit roles, before/after comparison, undo and reset. The user may temporarily
-preview a valid draft in the running application. Both the preview and applied palette use the
-shared `Cinder.Palettes` library, with contrast validation before saving. The custom colours
-are kept in the user's settings.
+**Open theme editor** under **Make your own theme** opens a resizable editor. Start from any
+built-in palette or reopen the saved custom theme. Edit the seven seeds, activity gradient, four
+log status colours and nine syntax colours with the wheel, HSV sliders, HEX or RGB fields.
+Click a role in either sample to edit it. Compare the draft with the original, undo changes,
+reset a role or reset the whole palette. **Preview on Cinder** temporarily applies valid colours
+to open windows. Cancel or close to restore the previous theme. Apply saves one custom palette
+after the shared contrast checks pass. **Use built-in theme** restores the last built-in and keeps
+the custom colours available for editing.
 
 | Seed | Dark theme | Light theme |
 | --- | --- | --- |
@@ -123,8 +126,8 @@ the grid, row, editor, tooltip, scrollbar, shadow, close-button, docking and glo
 `Theme.IsDark` (which picks AvalonDock's base theme and the picker's group). Status, object and syntax
 colours come from a fixed set per kind (Merlot's for dark, Linen's for light), with
 `Syntax.Keyword` = `Accent.Text`. An `overrides` entry wins over every rule. `Surface.Input` shares
-the `Sunken` tone by default. `Color.Flame.Start`, `.Mid` and `.End` derive from the accent. Phoenix
-overrides the input fill and flame stops alongside its other hand-tuned colours. Merlot and Linen
+the `Sunken` tone by default. `Color.Flame.Start`, `.Mid` and `.End` derive from the accent. Forge and
+Ignition include hand-tuned overrides. Merlot and Linen
 retain the original values in the tables below. `generate-tokens.ps1 -Report` compares overrides
 with the seed-derived values.
 
@@ -310,9 +313,8 @@ family as the object colours (no red, no burgundy).
 
 Use static Google Sans Flex text faces at optical size 14 (400, 500, 600) and display faces at
 optical size 36 (500, 600). Windows resolves `Font.UI` and `Font.Display` through these embedded
-families with Segoe UI fallback. Inter remains available in Preferences. `Font.Code` defaults to
-JetBrains Mono and offers installed Cascadia Code and Cascadia Mono. The editor defaults to 13 px,
-and grids and logs use 12 px. Interface and code font changes apply to open views.
+families with Segoe UI fallback. `Font.Code` defaults to JetBrains Mono.
+Font selection is planned for a later Preferences update.
 
 | Token | Size | Weight | Use |
 | --- | --- | --- | --- |
@@ -325,7 +327,7 @@ and grids and logs use 12 px. Interface and code font changes apply to open view
 | `FontSize.Title` | 22 | 500 | Page and dialog titles |
 | `FontSize.Display` | 40 | 500 | Launcher title |
 
-Code font ligatures are off by default and can be enabled in Preferences. The shared editor uses
+Code font ligatures are off by default and a Preferences toggle is planned. The shared editor uses
 the font's standard and contextual ligatures, including contextual alternates for multi-character
 operators.
 
@@ -392,7 +394,7 @@ Single-line controls use the face's normal height. Numbers, dates, counts and du
   close button at the right, with the same red hover as the main window's. A 1 px `Border.Default`
   frame (`Border.Subtle` while inactive) surrounds the dialog, which can be dragged by its bar and
   resized by its edges when it is resizable. It follows a palette swap while open.
-- **Menu:** integrated in the title bar, plus the command palette. A Preferences option folds it
+- **Menu:** integrated in the title bar, plus the command palette. The FireStudio reference folds it
   into a single menu button (like IntelliJ's new UI).
 - **Command palette:** Ctrl+K (main), Ctrl+Shift+P (alias), double Shift optional. Centred at the
   top, 640 px wide, over the content. Groups: Commands, Objects, Connections, Recent. Fuzzy
@@ -401,7 +403,7 @@ Single-line controls use the face's normal height. Numbers, dates, counts and du
   documents and the output at the bottom, each in its own island. Docking stays. The panel toggles
   stack from the top; the **Preferences gear** (`Icon.Settings`, `Button.Activity`: 36 px, muted icon that
   uses a hover state layer, no indicator bar) is pinned at the bottom, like VS Code's, with
-  the tooltip "Preferences (Ctrl+,)". Preferences is not in the menu.
+  the tooltip "Preferences (Ctrl+,)" in FireStudio. Cinder exposes Preferences in the File menu.
 - **Docking:** docked panels are drawn as islands. Own docking indicators (drop zone with the
   accent at 16 % and an accent border, rounded cards with Lucide-style glyphs and a rounded centre plate;
   `Docking.xaml` replaces AvalonDock's overlay window template), shown only while dragging.
@@ -454,11 +456,11 @@ Single-line controls use the face's normal height. Numbers, dates, counts and du
 
 ## 10. Log view
 
-Not specified yet. The log view is Cinder's main surface: a virtual list of lines in the code font
-(`FontSize.Grid`, 12 px), tabular numerals for line numbers and timestamps, and level colours taken from
-the `Brush.Status.*` and `Brush.Syntax.*` roles in the palettes, never colour alone. FireStudio's data
-grid rules (28 px rows, horizontal hairlines only, `Surface.Selection` for the selected row, muted
-right-aligned row numbers) are the starting point. Write the real rules here before building it.
+The virtual log rows use `Font.Code` and `FontSize.Code`. Line numbers, TRACE and DEBUG use
+`Brush.Text.Muted`. INFO and WARN use `Brush.Status.Info` and `Brush.Status.Warning`. ERROR and
+FATAL share `Brush.Status.Error`. Highlight rules also offer `Brush.Status.Success`. Level labels
+remain visible independently of colour. Syntax roles appear in the theme editor's structured
+sample. Cinder displays the original log text without syntax parsing.
 
 ## 11. Search and filters
 
@@ -488,9 +490,8 @@ The names below are the shared motion tokens.
 
 ### Motion levels
 
-Preferences > Appearance has an **Animations** slider with four stops: **None, Low, Medium and High
-(default)**, stored as `AppSettings.MotionLevel`. Windows' own animation setting caps it: with Windows
-effects off the level is None and the slider says so. `MotionSettings.Current` exposes `Level` (the
+FireStudio exposes an **Animations** slider. Cinder currently respects the Windows animation
+setting and has no slider in Preferences. `MotionSettings.Current` exposes `Level` (the
 choice), `EffectiveLevel` (what plays), `Plays(MotionTier)` and `Scaled(duration)`. Every animation belongs
 to one tier and plays at that level or above:
 
@@ -524,8 +525,8 @@ full-width bar while work runs and snaps other transitions to their end states.
 
 ## 14. Features that come with the design
 
-Not specified yet. Preferences for theme (including Follow Windows), density and ligatures carry over
-from FireStudio.
+Theme selection, Windows following and the custom editor are available in Preferences. Density,
+font selection and ligature preferences remain planned.
 
 ## 15. Website
 

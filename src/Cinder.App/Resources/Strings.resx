@@ -123,4 +123,126 @@
   <data name="Live_Replacing" xml:space="preserve"><value>File replaced or truncated. Reopening...</value></data>
   <data name="Live_Reopened" xml:space="preserve"><value>File replaced or truncated. Bookmarks and notes still refer to original line numbers for this path.</value></data>
   <data name="Live_Retry" xml:space="preserve"><value>Waiting to retry: {0}</value></data>
+  <data name="Preferences_FollowWindowsTheme" xml:space="preserve"><value>Follow Windows theme</value></data>
+  <data name="Preferences_FollowWindowsThemeHint" xml:space="preserve"><value>Use Forge in dark mode and Ignition in light mode. Your previous theme is restored when this is turned off.</value></data>
+  <data name="Preferences_Theme" xml:space="preserve"><value>_Theme</value></data>
+  <data name="Preferences_ThemesDark" xml:space="preserve"><value>Dark</value></data>
+  <data name="Preferences_ThemesLight" xml:space="preserve"><value>Light</value></data>
+  <data name="Preferences_ThemesDefault" xml:space="preserve"><value>Default themes</value></data>
+  <data name="Preferences_ThemeForge" xml:space="preserve"><value>Forge</value></data>
+  <data name="Preferences_ThemeIgnition" xml:space="preserve"><value>Ignition</value></data>
+  <data name="Preferences_ThemeMerlot" xml:space="preserve"><value>Merlot</value></data>
+  <data name="Preferences_ThemeLinen" xml:space="preserve"><value>Linen</value></data>
+  <data name="Preferences_ThemeObsidian" xml:space="preserve"><value>Obsidian</value></data>
+  <data name="Preferences_ThemeNocturne" xml:space="preserve"><value>Nocturne</value></data>
+  <data name="Preferences_ThemeEvergreen" xml:space="preserve"><value>Evergreen</value></data>
+  <data name="Preferences_ThemeChampagne" xml:space="preserve"><value>Champagne</value></data>
+  <data name="Preferences_ThemeGraphite" xml:space="preserve"><value>Graphite</value></data>
+  <data name="Preferences_ThemeAbyss" xml:space="preserve"><value>Abyss</value></data>
+  <data name="Preferences_ThemeNord" xml:space="preserve"><value>Nord</value></data>
+  <data name="Preferences_ThemeEmber" xml:space="preserve"><value>Ember</value></data>
+  <data name="Preferences_ThemeAmethyst" xml:space="preserve"><value>Amethyst</value></data>
+  <data name="Preferences_ThemeSovereign" xml:space="preserve"><value>Sovereign</value></data>
+  <data name="Preferences_ThemeSakura" xml:space="preserve"><value>Sakura</value></data>
+  <data name="Preferences_ThemePorcelain" xml:space="preserve"><value>Porcelain</value></data>
+  <data name="Preferences_ThemeSandstone" xml:space="preserve"><value>Sandstone</value></data>
+  <data name="Preferences_ThemeSage" xml:space="preserve"><value>Sage</value></data>
+  <data name="Preferences_ThemeRosewater" xml:space="preserve"><value>Rosewater</value></data>
+  <data name="Preferences_ThemeCarbon" xml:space="preserve"><value>Carbon</value></data>
+  <data name="Preferences_ThemeOnyx" xml:space="preserve"><value>Onyx</value></data>
+  <data name="Preferences_ThemeCrimson" xml:space="preserve"><value>Crimson</value></data>
+  <data name="Preferences_ThemeEspresso" xml:space="preserve"><value>Espresso</value></data>
+  <data name="Preferences_ThemeSolstice" xml:space="preserve"><value>Solstice</value></data>
+  <data name="Preferences_ThemePaper" xml:space="preserve"><value>Paper</value></data>
+  <data name="Preferences_ThemeLilac" xml:space="preserve"><value>Lilac</value></data>
+  <data name="Preferences_ThemeAqua" xml:space="preserve"><value>Aqua</value></data>
+  <data name="Preferences_ThemeGlacier" xml:space="preserve"><value>Glacier</value></data>
+  <data name="Preferences_ThemeOlive" xml:space="preserve"><value>Olive</value></data>
+  <data name="Preferences_Title" xml:space="preserve"><value>Preferences</value></data>
+  <data name="Preferences_Open" xml:space="preserve"><value>_Preferences…</value></data>
+  <data name="Preferences_Shortcut" xml:space="preserve"><value>Ctrl+,</value></data>
+  <data name="Preferences_Appearance" xml:space="preserve"><value>Appearance</value></data>
+  <data name="Preferences_SaveError" xml:space="preserve"><value>Could not save your theme. Check that Cinder can write to your local settings folder.</value></data>
+  <data name="Common_Cancel" xml:space="preserve"><value>Cancel</value></data>
+  <data name="CustomTheme_Title" xml:space="preserve"><value>Make your own theme</value></data>
+  <data name="CustomTheme_Palette" xml:space="preserve"><value>Application palette</value></data>
+  <data name="CustomTheme_Syntax" xml:space="preserve"><value>Syntax</value></data>
+  <data name="CustomTheme_Keyword" xml:space="preserve"><value>Keyword</value></data>
+  <data name="CustomTheme_String" xml:space="preserve"><value>String</value></data>
+  <data name="CustomTheme_Number" xml:space="preserve"><value>Number</value></data>
+  <data name="CustomTheme_Comment" xml:space="preserve"><value>Comment</value></data>
+  <data name="CustomTheme_Type" xml:space="preserve"><value>Data type / built-in</value></data>
+  <data name="CustomTheme_Function" xml:space="preserve"><value>Function</value></data>
+  <data name="CustomTheme_Parameter" xml:space="preserve"><value>Parameter</value></data>
+  <data name="CustomTheme_Operator" xml:space="preserve"><value>Operator</value></data>
+  <data name="CustomTheme_SyntaxError" xml:space="preserve"><value>Error marker</value></data>
+  <data name="CustomTheme_EditorTitle" xml:space="preserve"><value>Custom theme editor</value></data>
+  <data name="CustomTheme_Edit" xml:space="preserve"><value>Open theme editor…</value></data>
+  <data name="CustomTheme_EditorHint" xml:space="preserve"><value>Select a color or click a component in the preview.</value></data>
+  <data name="CustomTheme_ResetColor" xml:space="preserve"><value>Reset color</value></data>
+  <data name="CustomTheme_Undo" xml:space="preserve"><value>Undo</value></data>
+  <data name="CustomTheme_Compare" xml:space="preserve"><value>Show original</value></data>
+  <data name="CustomTheme_PreviewOnApp" xml:space="preserve"><value>Preview on Cinder</value></data>
+  <data name="CustomTheme_PreviewAppHint" xml:space="preserve"><value>Only valid palettes are previewed in the running app. Close to restore your theme.</value></data>
+  <data name="CustomTheme_AppPreview" xml:space="preserve"><value>Application</value></data>
+  <data name="CustomTheme_Both" xml:space="preserve"><value>Both</value></data>
+  <data name="CustomTheme_PreviewTitle" xml:space="preserve"><value>Live preview</value></data>
+  <data name="CustomTheme_ColorWheel" xml:space="preserve"><value>Hue and saturation wheel</value></data>
+  <data name="CustomTheme_Hue" xml:space="preserve"><value>Hue</value></data>
+  <data name="CustomTheme_Saturation" xml:space="preserve"><value>Saturation</value></data>
+  <data name="CustomTheme_Brightness" xml:space="preserve"><value>Brightness</value></data>
+  <data name="CustomTheme_Hex" xml:space="preserve"><value>HEX</value></data>
+  <data name="CustomTheme_Rgb" xml:space="preserve"><value>RGB</value></data>
+  <data name="CustomTheme_Red" xml:space="preserve"><value>Red</value></data>
+  <data name="CustomTheme_Green" xml:space="preserve"><value>Green</value></data>
+  <data name="CustomTheme_Blue" xml:space="preserve"><value>Blue</value></data>
+  <data name="CustomTheme_InvalidRgb" xml:space="preserve"><value>RGB values must be whole numbers from 0 to 255.</value></data>
+  <data name="CustomTheme_ContrastPass" xml:space="preserve"><value>Palette checks passed</value></data>
+  <data name="CustomTheme_ContrastIssues" xml:space="preserve"><value>Palette needs attention</value></data>
+  <data name="CustomTheme_ContrastDetails" xml:space="preserve"><value>Color checks</value></data>
+  <data name="CustomTheme_StartingColors" xml:space="preserve"><value>Starting colors</value></data>
+  <data name="CustomTheme_ResetColors" xml:space="preserve"><value>Reset colors</value></data>
+  <data name="CustomTheme_Canvas" xml:space="preserve"><value>Window background</value></data>
+  <data name="CustomTheme_Panel" xml:space="preserve"><value>Panel background</value></data>
+  <data name="CustomTheme_Elevated" xml:space="preserve"><value>Raised surface</value></data>
+  <data name="CustomTheme_Border" xml:space="preserve"><value>Border</value></data>
+  <data name="CustomTheme_Text" xml:space="preserve"><value>Text</value></data>
+  <data name="CustomTheme_Muted" xml:space="preserve"><value>Muted text</value></data>
+  <data name="CustomTheme_Accent" xml:space="preserve"><value>Accent</value></data>
+  <data name="CustomTheme_Apply" xml:space="preserve"><value>Apply custom theme</value></data>
+  <data name="CustomTheme_UseBuiltIn" xml:space="preserve"><value>Use built-in theme</value></data>
+  <data name="CustomTheme_Active" xml:space="preserve"><value>Your custom theme is active.</value></data>
+  <data name="CustomTheme_InvalidColor" xml:space="preserve"><value>Enter six hexadecimal digits for each color, for example #A1B2C3.</value></data>
+  <data name="CustomTheme_ContrastError" xml:space="preserve"><value>Adjust {0} or {1}. The measured value is {2:0.000} and the minimum is {3:0.000}.</value></data>
+  <data name="CustomTheme_LogPreview" xml:space="preserve"><value>Log view</value></data>
+  <data name="CustomTheme_Status" xml:space="preserve"><value>Log levels and highlights</value></data>
+  <data name="CustomTheme_Info" xml:space="preserve"><value>Information</value></data>
+  <data name="CustomTheme_Success" xml:space="preserve"><value>Success</value></data>
+  <data name="CustomTheme_Warning" xml:space="preserve"><value>Warning</value></data>
+  <data name="CustomTheme_Error" xml:space="preserve"><value>Error</value></data>
+  <data name="CustomTheme_Flame" xml:space="preserve"><value>Activity gradient</value></data>
+  <data name="CustomTheme_File" xml:space="preserve"><value>gateway.log</value></data>
+  <data name="CustomTheme_SecondFile" xml:space="preserve"><value>worker.log</value></data>
+  <data name="CustomTheme_Result" xml:space="preserve"><value>2 matches</value></data>
+  <data name="CustomTheme_Query" xml:space="preserve"><value>timeout</value></data>
+  <data name="CustomTheme_Retry" xml:space="preserve"><value>Retry scheduled</value></data>
+  <data name="CustomTheme_Failed" xml:space="preserve"><value>Request failed</value></data>
+  <data name="CustomTheme_Ready" xml:space="preserve"><value>Service ready</value></data>
+  <data name="CustomTheme_Started" xml:space="preserve"><value>Listening on port 8080</value></data>
+  <data name="CustomTheme_Sample" xml:space="preserve"><value>Structured log sample</value></data>
+  <data name="CustomTheme_R" xml:space="preserve"><value>R</value></data>
+  <data name="CustomTheme_G" xml:space="preserve"><value>G</value></data>
+  <data name="CustomTheme_B" xml:space="preserve"><value>B</value></data>
+  <data name="CustomTheme_SampleKeyword" xml:space="preserve"><value>event</value></data>
+  <data name="CustomTheme_SampleFunction" xml:space="preserve"><value>dispatch</value></data>
+  <data name="CustomTheme_SampleParameter" xml:space="preserve"><value>route</value></data>
+  <data name="CustomTheme_SampleOperator" xml:space="preserve"><value>=</value></data>
+  <data name="CustomTheme_SampleString" xml:space="preserve"><value>"/orders"</value></data>
+  <data name="CustomTheme_SampleType" xml:space="preserve"><value>int</value></data>
+  <data name="CustomTheme_SampleNumber" xml:space="preserve"><value>503</value></data>
+  <data name="CustomTheme_SampleComment" xml:space="preserve"><value>// retry</value></data>
+  <data name="CustomTheme_SampleError" xml:space="preserve"><value>timeout</value></data>
+  <data name="CustomTheme_Time" xml:space="preserve"><value>12:04:08</value></data>
+  <data name="CustomTheme_TimeNext" xml:space="preserve"><value>12:04:09</value></data>
+  <data name="CustomTheme_TimeLast" xml:space="preserve"><value>12:04:10</value></data>
 </root>

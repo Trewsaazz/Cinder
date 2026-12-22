@@ -20,10 +20,13 @@ What exists today. Add a row in the same change that adds a folder.
 | `src/Cinder.App/Features/Filters/` | Filter controls, cancellable scanning and paged original-line mapping |
 | `src/Cinder.App/Features/Annotations/` | Per-file rule and annotation persistence, highlight rules, bookmarks and notes panel |
 | `src/Cinder.App/Features/Timeline/` | Bounded timestamp scanning wrapper, adaptive interval counts, timestamp navigation and timeline controls |
-| `src/Cinder.App/Theming/` | FireStudio's theming code and control styles, trimmed; `design-tokens.json` (the source), plus generated `Palettes/`, `Metrics.xaml`, `Icons.xaml`. Generated files are committed |
+| `src/Cinder.App/Features/Preferences/` | Appearance picker, custom theme editor, settings and persistence |
+| `src/Cinder.App/Theming/` | Theme service, Windows monitor, swatches, colour wheel, custom palette derivation and control styles. `design-tokens.json` (the source), plus generated `Palettes/`, `Metrics.xaml`, `Icons.xaml`. Generated files are committed |
 | `src/Cinder.Palettes/` | Colour maths, palette derivation from seed colours, and the contrast rules |
 | `src/Cinder.DesignTokens/` | The command-line tool that reads `design-tokens.json` and writes the XAML |
 | `tests/Cinder.App.Tests/` | App tests: theming rules, palette contrast, interop, log-opening, indexing, encodings, long lines, navigation, search, filtering, levels, annotations, timestamp navigation, live following, recovery and opt-in benchmark in `Features/LogViewer/`, and `Snapshots/` |
+| `tests/Cinder.App.Tests/Features/Preferences/` | Picker, custom editor, settings and Windows theme tests |
+| `third_party/FireStudio/` | FireStudio source notice and licence copied to build and publish output |
 | `artifacts/` | Generated, gitignored: snapshot PNGs and benchmark JSON reports |
 | `third_party/fonts/` | Google Sans Flex and JetBrains Mono, with their licences |
 | `third_party/lucide/` | The Lucide icon SVGs and licence |

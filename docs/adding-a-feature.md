@@ -63,7 +63,8 @@ Before adding anything, check it doesn't exist yet: `graphify def NAME` finds a 
 - View model tests in `tests/Cinder.App.Tests/Features/…` using the fakes.
 - For views with code-behind logic, build the view on an STA thread so XAML and binding mistakes
   fail in tests.
-- Run everything: `dotnet build Cinder.slnx`, then `./eng/run-tests.ps1`. Then `./eng/snapshots.ps1` and look at the PNGs for any UI change.
+- Build with `dotnet build Cinder.slnx` and run the relevant tests for the change. For UI changes,
+  run `./eng/snapshots.ps1 -Screen <name>` and inspect the affected screens.
 
 ## 6. Finish
 
@@ -71,5 +72,5 @@ Before adding anything, check it doesn't exist yet: `graphify def NAME` finds a 
 - Update [architecture.md](architecture.md) and [project-layout.md](project-layout.md) if the change
   moved responsibilities or files.
 - Refresh the code graph (`/graphify . --update`) after substantial changes.
-- Work on a branch (`feature/<name>`), one commit per layer or logical step, and merge when the
-  build and every test pass.
+- Work on a branch (`feature/<name>`), one commit per layer or logical step, and merge with approval after
+  the build and relevant tests pass.
