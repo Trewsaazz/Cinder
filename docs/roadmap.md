@@ -35,7 +35,7 @@ pending as documented below.
 - [x] Screen snapshot tooling: `eng/snapshots.ps1`, `Snapshot` harness, [snapshots.md](snapshots.md),
       with welcome, open log, indexing, long-line, search, filter, annotation, timeline and follow
       states of the main window
-- [x] Original Cinder logo, orange/charcoal brand, application icon and Store art.
+- [x] Owner-supplied Cinder logo, gradient brand, application icon and Store art.
 - [ ] Formal name/trademark clearance. Preliminary screening is recorded in [branding.md](branding.md).
 
 ## Phase 1: open and read a big file
