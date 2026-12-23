@@ -6,6 +6,9 @@ using System.ComponentModel;
 using System.Windows.Threading;
 using Cinder.App.Features.LogViewer;
 using Cinder.App.Shell;
+using Cinder.App.Resources;
+using Microsoft.Win32;
+using System.IO;
 
 namespace Cinder.App;
 
@@ -57,6 +60,38 @@ public partial class MainWindow : Window
     {
         if (sender is ContentControl { Content: LogViewerViewModel document })
             _shell.SelectDocument(document);
+    }
+
+    private void OnLicense(object sender, RoutedEventArgs e) => (Application.Current as App)?.ShowLicenseDialog();
+
+    private void OnSaveSession(object sender, RoutedEventArgs e)
+    {
+        var saved = _shell.CaptureSession();
+        if (saved.Tabs.Length == 0) { MessageBox.Show(this, Strings.Session_NoTabs); return; }
+        if (!SessionFile.IsValid(saved)) { MessageBox.Show(this, Strings.Session_Invalid); return; }
+        var picker = new SaveFileDialog { Filter = "Cinder (*.cinder-session)|*.cinder-session", AddExtension = true };
+        if (picker.ShowDialog(this) != true) return;
+        try { AssertOutputPath(picker.FileName); SessionFile.Save(picker.FileName, saved); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { MessageBox.Show(this, ex.Message); }
+        if (saved.Tabs.Length < _shell.Documents.Count) MessageBox.Show(this, Strings.Session_MergedSkipped);
+    }
+
+    internal void AssertOutputPath(string path)
+    {
+        var full = Path.GetFullPath(path);
+        if (_shell.Documents.Any(document =>
+            string.Equals(full, document.Source.OriginalPath, StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(full, document.Source.BackingPath, StringComparison.OrdinalIgnoreCase)))
+            throw new IOException(Strings.Export_SourceChanged);
+    }
+
+    private async void OnRestoreSession(object sender, RoutedEventArgs e)
+    {
+        if (_shell.IsRestoringSession) return;
+        var picker = new OpenFileDialog { Filter = "Cinder (*.cinder-session)|*.cinder-session" };
+        if (picker.ShowDialog(this) != true) return;
+        try { await _shell.RestoreSessionAsync(SessionFile.Load<SavedSession>(picker.FileName)); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { MessageBox.Show(this, ex.Message); }
     }
 
     internal Task OpenPathAsync(string path) => _shell.OpenPathAsync(path);

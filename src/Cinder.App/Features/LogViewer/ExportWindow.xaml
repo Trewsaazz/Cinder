@@ -1,0 +1,24 @@
+<Window x:Class="Cinder.App.Features.LogViewer.ExportWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:res="clr-namespace:Cinder.App.Resources"
+        Title="{x:Static res:Strings.Export_Title}" Width="480" SizeToContent="Height" ResizeMode="NoResize"
+        WindowStartupLocation="CenterOwner" Style="{DynamicResource Window.Dialog}">
+    <StackPanel Margin="{DynamicResource Inset.Dialog}">
+        <TextBlock Text="{x:Static res:Strings.Export_RangeHint}" TextWrapping="Wrap" Style="{DynamicResource Text.Muted}" />
+        <StackPanel x:Name="RangePanel">
+            <Label Content="{x:Static res:Strings.Export_First}" Target="{Binding ElementName=First}" />
+            <TextBox x:Name="First" />
+            <Label Content="{x:Static res:Strings.Export_Last}" Target="{Binding ElementName=Last}" />
+            <TextBox x:Name="Last" />
+        </StackPanel>
+        <CheckBox x:Name="Filtered" Content="{x:Static res:Strings.Export_Filtered}" Margin="{DynamicResource Gap.Top.2}" Checked="OnFilteredChanged" Unchecked="OnFilteredChanged" />
+        <ProgressBar x:Name="Progress" Margin="{DynamicResource Gap.Top.2}" Maximum="100" />
+        <TextBlock x:Name="Status" TextWrapping="Wrap" Style="{DynamicResource Text.Muted}" />
+        <WrapPanel HorizontalAlignment="Right" Margin="{DynamicResource Gap.Top.3}">
+            <Button x:Name="Save" Content="{x:Static res:Strings.Export_Save}" Click="OnSave" Style="{DynamicResource Button.Primary}" Margin="{DynamicResource Gap.Right.2}" />
+            <Button x:Name="Copy" Content="{x:Static res:Strings.Export_Copy}" Click="OnCopy" Style="{DynamicResource Button.Secondary}" Margin="{DynamicResource Gap.Right.2}" />
+            <Button Content="{x:Static res:Strings.Common_Cancel}" Click="OnCancel" Style="{DynamicResource Button.Secondary}" />
+        </WrapPanel>
+    </StackPanel>
+</Window>

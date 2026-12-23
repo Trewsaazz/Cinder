@@ -21,6 +21,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     private readonly ObservableCollection<LogViewerViewModel> _documents = [];
     private readonly Dictionary<LogViewerViewModel, CancellationTokenSource> _replacements = [];
     private CancellationTokenSource? _opening;
+    private CancellationTokenSource? _restoringSession;
     private readonly HashSet<TaskCompletionSource> _pendingPreparations = [];
     private bool _closing;
     private bool _changingDocuments;
@@ -259,11 +260,15 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
 
     public Task OpenPathAsync(string path, LogFormatOptions options = default) => OpenPathsAsync([path], options);
 
-    public async Task OpenPathsAsync(IReadOnlyList<string> paths, LogFormatOptions options = default)
+    public Task OpenPathsAsync(IReadOnlyList<string> paths, LogFormatOptions options = default) =>
+        OpenPathsCoreAsync(paths, options, null, false, CancellationToken.None);
+
+    private async Task OpenPathsCoreAsync(IReadOnlyList<string> paths, LogFormatOptions options,
+        string? savedMember, bool restoring, CancellationToken token)
     {
         if (_disposed || _closing || paths.Count == 0) return;
         _opening?.Cancel();
-        using var operation = new CancellationTokenSource();
+        using var operation = CancellationTokenSource.CreateLinkedTokenSource(token);
         _opening = operation;
         var preparation = TrackPreparation();
         IsOpening = true;
@@ -280,10 +285,14 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
                 {
                     var path = Path.GetFullPath(requestedPath);
                     OpeningStatus = Strings.Log_Opening;
-                    using var source = await ArchiveLoader.PrepareAsync(path, _dialogs.SelectArchiveMember, progress, operation.Token,
+                    using var source = await ArchiveLoader.PrepareAsync(path, restoring
+                            ? (_, members) => members.FirstOrDefault(member => member.Identity == savedMember)
+                            : _dialogs.SelectArchiveMember, progress, operation.Token,
                         member => _documents.FirstOrDefault(document => document.Source.Matches(path, member))?.Source);
                     operation.Token.ThrowIfCancellationRequested();
                     if (source is null) continue;
+                    if (restoring && source.Member?.Identity != savedMember)
+                        throw new IOException(Strings.Archive_InvalidMember);
                     if (_documents.FirstOrDefault(document => document.Source.Matches(path, source.Member)) is { } existing)
                     {
                         SelectDocument(existing);
@@ -298,7 +307,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
                         return;
                     }
                     AddDocument(opened);
-                    indexing.Add(opened.IndexAsync());
+                    indexing.Add(opened.IndexWithCancellationAsync(operation.Token));
                     Remember(path);
                 }
                 catch (Exception ex) when (IsOpenError(ex))
@@ -320,6 +329,82 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
             FinishPreparation(preparation);
         }
         await Task.WhenAll(indexing);
+    }
+
+    internal SavedSession CaptureSession()
+    {
+        var tabs = _documents.Where(document => !document.Source.IsMerged).ToArray();
+        return new(tabs.Select(document => new SavedTab(document.Source.OriginalPath, document.Source.Member?.Identity,
+            document.OpenOptions, document.TopLine, document.SliceOffset, document.Filter.ActiveDefinition,
+            document.IsStructured ? document.StructuredFields.ToArray() : null)).ToArray(),
+            Array.IndexOf(tabs, LeftDocument), Array.IndexOf(tabs, RightDocument), Array.IndexOf(tabs, Document),
+            HasSplit ? _recentBeforeSplit : ShowRecentFiles);
+    }
+
+    [ObservableProperty] public partial bool IsRestoringSession { get; private set; }
+
+    [RelayCommand] private void CancelSession() => _restoringSession?.Cancel();
+
+    internal async Task RestoreSessionAsync(SavedSession session)
+    {
+        if (!SessionFile.IsValid(session)) throw new IOException(Strings.Session_Invalid);
+        if (_restoringSession is not null || _closing || _disposed) return;
+        using var operation = new CancellationTokenSource();
+        _restoringSession = operation;
+        IsRestoringSession = true;
+        var preparation = TrackPreparation();
+        var restored = new LogViewerViewModel?[session.Tabs.Length];
+        var missing = new List<string>();
+        try
+        {
+            for (var index = 0; index < session.Tabs.Length; index++)
+            {
+                operation.Token.ThrowIfCancellationRequested();
+                var tab = session.Tabs[index];
+                await OpenPathsCoreAsync([tab.Path], tab.Format, tab.ArchiveMember, restoring: true, token: operation.Token);
+                operation.Token.ThrowIfCancellationRequested();
+                var document = _documents.FirstOrDefault(item => !item.Source.IsMerged &&
+                    string.Equals(item.Source.OriginalPath, tab.Path, StringComparison.OrdinalIgnoreCase) &&
+                    item.Source.Member?.Identity == tab.ArchiveMember);
+                if (document is null) { missing.Add(tab.Path); continue; }
+                if (document.OpenOptions != tab.Format)
+                {
+                    if (!await ReplaceAsync(document, tab.Format, false, operation.Token))
+                    { missing.Add(tab.Path); continue; }
+                    var member = document.Source.Member;
+                    document = _documents.FirstOrDefault(item => item.Source.Matches(tab.Path, member));
+                    if (document is null) { missing.Add(tab.Path); continue; }
+                }
+                if (tab.Filter is { } filter) await document.Filter.RestoreAsync(filter, operation.Token);
+                else if (document.Filter.IsActive) await document.Filter.ClearCommand.ExecuteAsync(null);
+                if (tab.JsonFields is { } fields) document.SetStructuredFields(fields);
+                else document.IsStructured = false;
+                await document.NavigateAsync(tab.TopLine);
+                await document.ScrollLongLineAsync(tab.SliceOffset);
+                if (_documents.Contains(document)) restored[index] = document;
+                else missing.Add(tab.Path);
+            }
+            LogViewerViewModel? At(int index) => index >= 0 && restored[index] is { } tab && _documents.Contains(tab) ? tab : null;
+            var left = At(session.Left) ?? At(session.Active) ?? restored.FirstOrDefault(item => item is not null && _documents.Contains(item));
+            if (left is not null)
+            {
+                RightDocument = null;
+                LeftDocument = left;
+                ShowRecentFiles = session.ShowRecent;
+                var right = At(session.Right);
+                if (right is not null && right != left) RightDocument = right;
+                Document = At(session.Active) is { } active && (active == left || active == RightDocument) ? active : left;
+                NotifyActivePane();
+            }
+            ErrorMessage = missing.Count == 0 ? null : string.Format(Strings.Session_Missing, string.Join(", ", missing));
+        }
+        catch (OperationCanceledException) when (operation.IsCancellationRequested) { ErrorMessage = Strings.Session_Cancelled; }
+        finally
+        {
+            _restoringSession = null;
+            IsRestoringSession = false;
+            FinishPreparation(preparation);
+        }
     }
 
     private IProgress<string> OpeningProgress(CancellationTokenSource operation) => new Progress<string>(message =>
@@ -415,7 +500,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         }
         if (adopted is null) return false;
         if (following) adopted.StartFollowing(replaced: true);
-        else await adopted.IndexAsync();
+        else await adopted.IndexWithCancellationAsync(operation.Token);
         return true;
     }
 
@@ -438,6 +523,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     internal Task CancelPreparationsAsync()
     {
         _closing = true;
+        _restoringSession?.Cancel();
         _opening?.Cancel();
         foreach (var operation in _replacements.Values.ToArray()) operation.Cancel();
         return Task.WhenAll(_pendingPreparations.Select(completion => completion.Task).ToArray());
@@ -461,6 +547,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     {
         if (_disposed) return;
         _disposed = true;
+        _restoringSession?.Cancel();
         _opening?.Cancel();
         foreach (var operation in _replacements.Values.ToArray()) operation.Cancel();
         foreach (var document in _documents) document.Dispose();

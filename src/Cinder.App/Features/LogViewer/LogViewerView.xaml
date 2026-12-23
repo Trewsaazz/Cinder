@@ -55,6 +55,9 @@
             </StackPanel>
             <Button Content="{Binding FollowAction}" Command="{Binding ToggleFollowCommand}" Style="{DynamicResource Button.Secondary}" Margin="{DynamicResource Gap.Left.3}" />
             <Button Content="{x:Static res:Strings.Timeline_Title}" Command="{Binding Timeline.ShowCommand}" Style="{DynamicResource Button.Secondary}" Margin="{DynamicResource Gap.Left.3}" />
+            <CheckBox Content="{x:Static res:Strings.Structured_Title}" IsChecked="{Binding IsStructured}" VerticalAlignment="Center" Margin="{DynamicResource Gap.Left.3}" />
+            <Button Content="{x:Static res:Strings.Structured_Fields}" Click="OnChooseFields" IsEnabled="{Binding HasIndexedLines}" Style="{DynamicResource Button.Secondary}" Margin="{DynamicResource Gap.Left.2}" />
+            <Button Content="{x:Static res:Strings.Export_Title}" Click="OnExport" IsEnabled="{Binding HasIndexedLines}" Style="{DynamicResource Button.Secondary}" Margin="{DynamicResource Gap.Left.2}" />
         </WrapPanel>
         <filter:FilterView DockPanel.Dock="Top" DataContext="{Binding Filter}" Visibility="{Binding IsVisible, Converter={StaticResource IndexVisibility}}" Margin="{DynamicResource Gap.Bottom.3}" />
         <StackPanel DockPanel.Dock="Bottom" Margin="{DynamicResource Gap.Top.2}">
@@ -103,7 +106,7 @@
                     </Style>
                 </Grid.Style>
                 <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
-                    <TextBlock Text="{Binding Preview}" FontFamily="{DynamicResource Font.Code}"
+                    <TextBlock Text="{Binding Preview}" FontFamily="{DynamicResource Font.Code}" Typography.StandardLigatures="{DynamicResource Editor.CodeLigatures}" Typography.ContextualLigatures="{DynamicResource Editor.CodeLigatures}" Typography.ContextualAlternates="{DynamicResource Editor.CodeLigatures}"
                                FontSize="{DynamicResource FontSize.Code}" />
                 </ScrollViewer>
             </Grid>
@@ -119,19 +122,21 @@
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
+                    <DockPanel>
+                    <Border DockPanel.Dock="Top" Height="{DynamicResource LineHeight.Code}" Visibility="{Binding IsStructured, Converter={StaticResource IndexVisibility}}" />
                     <ItemsControl x:Name="GutterRows" ItemsSource="{Binding DisplayRows}" Focusable="False" ClipToBounds="True">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
-                                <Grid Height="{DynamicResource LineHeight.Body}" MouseLeftButtonDown="OnGutterClicked" ToolTip="{x:Static res:Strings.Annotation_SelectLine}" Background="{DynamicResource Brush.Surface.Panel}">
+                                <Grid Height="{DynamicResource LineHeight.Code}" MouseLeftButtonDown="OnGutterClicked" ToolTip="{x:Static res:Strings.Annotation_SelectLine}" Background="{DynamicResource Brush.Surface.Panel}">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="Auto" MinWidth="34" SharedSizeGroup="LineNumber" />
-                                        <ColumnDefinition Width="66" />
-                                        <ColumnDefinition Width="28" />
+                                        <ColumnDefinition Width="Auto" MinWidth="42" SharedSizeGroup="LevelLabel" />
+                                        <ColumnDefinition Width="Auto" MinWidth="28" SharedSizeGroup="Marks" />
                                     </Grid.ColumnDefinitions>
                                     <TextBlock Text="{Binding Line.Number}" TextAlignment="Right" Foreground="{DynamicResource Brush.Text.Muted}"
-                                               FontFamily="{DynamicResource Font.Code}" FontSize="{DynamicResource FontSize.Code}" />
+                                               FontFamily="{DynamicResource Font.Code}" Typography.StandardLigatures="{DynamicResource Editor.CodeLigatures}" Typography.ContextualLigatures="{DynamicResource Editor.CodeLigatures}" Typography.ContextualAlternates="{DynamicResource Editor.CodeLigatures}" FontSize="{DynamicResource FontSize.Code}" />
                                     <TextBlock Grid.Column="1" Text="{Binding Line.LevelLabel}" Margin="{DynamicResource Gap.Left.3}"
-                                               FontFamily="{DynamicResource Font.Code}" FontSize="{DynamicResource FontSize.Code}">
+                                               FontFamily="{DynamicResource Font.Code}" Typography.StandardLigatures="{DynamicResource Editor.CodeLigatures}" Typography.ContextualLigatures="{DynamicResource Editor.CodeLigatures}" Typography.ContextualAlternates="{DynamicResource Editor.CodeLigatures}" FontSize="{DynamicResource FontSize.Code}">
                                         <TextBlock.Style>
                                             <Style TargetType="TextBlock">
                                                 <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Muted}" />
@@ -145,21 +150,58 @@
                                         </TextBlock.Style>
                                     </TextBlock>
                                     <TextBlock Grid.Column="2" Text="{Binding Marks}" ToolTip="{Binding MarkDetails}" Foreground="{DynamicResource Brush.Status.Info}"
-                                               FontFamily="{DynamicResource Font.Code}" FontSize="{DynamicResource FontSize.Code}" />
+                                               FontFamily="{DynamicResource Font.Code}" Typography.StandardLigatures="{DynamicResource Editor.CodeLigatures}" Typography.ContextualLigatures="{DynamicResource Editor.CodeLigatures}" Typography.ContextualAlternates="{DynamicResource Editor.CodeLigatures}" FontSize="{DynamicResource FontSize.Code}" />
                                 </Grid>
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
+                    </DockPanel>
                     <ScrollViewer x:Name="TextScroll" Grid.Column="1" Margin="{DynamicResource Gap.Left.3}"
                                   HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled" ScrollChanged="OnTextScrollChanged">
+                        <Grid>
+                        <Grid>
+                            <Grid.Style>
+                                <Style TargetType="Grid">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsStructured}" Value="True"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Grid.Style>
                         <ItemsControl x:Name="TextRows" ItemsSource="{Binding DisplayRows}" Focusable="False">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
-                                    <TextBlock Height="{DynamicResource LineHeight.Body}" search:HighlightedText.Row="{Binding}"
-                                               FontFamily="{DynamicResource Font.Code}" FontSize="{DynamicResource FontSize.Code}" />
+                                    <TextBlock Height="{DynamicResource LineHeight.Code}" search:HighlightedText.Row="{Binding}"
+                                               FontFamily="{DynamicResource Font.Code}" Typography.StandardLigatures="{DynamicResource Editor.CodeLigatures}" Typography.ContextualLigatures="{DynamicResource Editor.CodeLigatures}" Typography.ContextualAlternates="{DynamicResource Editor.CodeLigatures}" FontSize="{DynamicResource FontSize.Code}" />
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
+                        </Grid>
+                        <StackPanel Visibility="{Binding IsStructured, Converter={StaticResource IndexVisibility}}">
+                            <StackPanel Orientation="Horizontal" Height="{DynamicResource LineHeight.Code}">
+                                <ItemsControl ItemsSource="{Binding StructuredFields}">
+                                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate><DataTemplate>
+                                        <TextBlock Text="{Binding}" Width="180" FontWeight="{DynamicResource FontWeight.Strong}" TextTrimming="CharacterEllipsis" />
+                                    </DataTemplate></ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <TextBlock Text="{x:Static res:Strings.Structured_Raw}" FontWeight="{DynamicResource FontWeight.Strong}" />
+                            </StackPanel>
+                            <ItemsControl x:Name="StructuredTextRows" ItemsSource="{Binding StructuredLines}">
+                                <ItemsControl.ItemTemplate><DataTemplate>
+                                    <StackPanel Orientation="Horizontal" Height="{DynamicResource LineHeight.Code}">
+                                        <ItemsControl ItemsSource="{Binding Cells}">
+                                            <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                                            <ItemsControl.ItemTemplate><DataTemplate>
+                                                <TextBlock Text="{Binding}" ToolTip="{Binding}" Width="180" TextTrimming="CharacterEllipsis"
+                                                           FontFamily="{DynamicResource Font.Code}" FontSize="{DynamicResource FontSize.Code}" />
+                                            </DataTemplate></ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                        <TextBlock search:HighlightedText.Row="{Binding Highlight}" FontFamily="{DynamicResource Font.Code}" FontSize="{DynamicResource FontSize.Code}" />
+                                    </StackPanel>
+                                </DataTemplate></ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                        </Grid>
                     </ScrollViewer>
                 </Grid>
                 <ScrollBar x:Name="LineScrollBar" Grid.Column="1" Orientation="Vertical" Maximum="{Binding ScrollMaximum}"

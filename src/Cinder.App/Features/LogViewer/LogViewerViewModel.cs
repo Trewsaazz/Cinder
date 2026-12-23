@@ -121,8 +121,59 @@ internal sealed partial class LogViewerViewModel : ObservableObject, IDisposable
     public string SliceDescription => string.Format(Strings.Log_LongLineOffset, SliceOffset, MaximumSliceOffset + (HasLongLines ? 1UL : 0UL));
     public int SliceSize => LogSession.LineSliceBytes;
 
+    [ObservableProperty] public partial bool IsStructured { get; set; }
+    [ObservableProperty] public partial IReadOnlyList<string> StructuredFields { get; private set; } = [];
+    [ObservableProperty] public partial IReadOnlyList<StructuredRow> StructuredLines { get; private set; } = [];
+
+    internal void SetStructuredFields(IReadOnlyList<string> fields)
+    {
+        StructuredFields = fields;
+        IsStructured = true;
+        RefreshStructured();
+    }
+
+    partial void OnIsStructuredChanged(bool value)
+    {
+        if (value && StructuredFields.Count == 0) StructuredFields = StructuredRows.Discover(VisibleLines);
+        RefreshStructured();
+    }
+
+    private void RefreshStructured() => StructuredLines = IsStructured
+        ? DisplayRows.Select(row => StructuredRows.Project(row.Line, StructuredFields) with { Highlight = row }).ToArray() : [];
+
+    partial void OnDisplayRowsChanged(IReadOnlyList<HighlightedLine> value) => RefreshStructured();
+
+    internal async Task ExportAsync(string destination, ulong first, ulong last, bool filtered,
+        IProgress<double> progress, CancellationToken token)
+    {
+        PauseFollow();
+        if (filtered && (!Filter.IsActive || Filter.IsScanning || Filter.Error is not null || Filter.Percent < 100 || !Progress.IsComplete))
+            throw new System.IO.IOException(Strings.Export_FilterIncomplete);
+        var count = filtered ? Filter.Count : Progress.LineCount;
+        var emptyFilter = filtered && count == 0 && first == 1 && last == 0;
+        if (!emptyFilter && (first == 0 || last < first || last > count))
+            throw new System.IO.IOException(Strings.Export_InvalidRange);
+        if (string.Equals(System.IO.Path.GetFullPath(destination), Source.OriginalPath, StringComparison.OrdinalIgnoreCase)
+            || string.Equals(System.IO.Path.GetFullPath(destination), Source.BackingPath, StringComparison.OrdinalIgnoreCase))
+            throw new System.IO.IOException(Strings.Export_SourceChanged);
+        await LogTransfer.ExportAsync(destination, filtered ? Filter.ReadPageAsync : ReadRawPageAsync,
+            first - 1, emptyFilter ? 0 : last - first + 1, progress, token);
+    }
+
+    internal Task<string> ExcerptAsync(ulong first, ulong last, CancellationToken token)
+    {
+        PauseFollow();
+        if (first == 0 || last < first || last > Progress.LineCount)
+            throw new System.IO.IOException(Strings.Export_InvalidRange);
+        return LogTransfer.ExcerptAsync(PathDetails, ReadRawPageAsync, first, last - first + 1, token);
+    }
+
+    private Task<IReadOnlyList<LogLine>> ReadRawPageAsync(ulong start, int count, ulong offset, CancellationToken token) =>
+        _session.ReadLinesAsync(start, count, token, offset);
+
     partial void OnVisibleLinesChanged(IReadOnlyList<LogLine> value)
     {
+        if (IsStructured && StructuredFields.Count == 0) StructuredFields = StructuredRows.Discover(value);
         DisplayRows = Decorate(value.Select(line => new HighlightedLine(line, [])));
         if (Search.ResultCount != 0) RefreshHighlights();
     }
@@ -182,11 +233,13 @@ internal sealed partial class LogViewerViewModel : ObservableObject, IDisposable
     [RelayCommand(CanExecute = nameof(CanApplyFormat))]
     private Task ApplyFormatAsync() => _applyFormat?.Invoke(new(EncodingChoice, LineModeChoice)) ?? Task.CompletedTask;
 
-    public async Task IndexAsync()
+    public Task IndexAsync() => IndexWithCancellationAsync(CancellationToken.None);
+
+    internal async Task IndexWithCancellationAsync(CancellationToken token)
     {
         if (_disposed || _indexing is not null)
             return;
-        using var operation = new CancellationTokenSource();
+        using var operation = CancellationTokenSource.CreateLinkedTokenSource(token);
         _indexing = operation;
         IsIndexing = true;
         IndexError = null;

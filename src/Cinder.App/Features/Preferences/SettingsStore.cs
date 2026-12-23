@@ -7,8 +7,20 @@ using Cinder.DesignTokens;
 namespace Cinder.App.Features.Preferences;
 
 internal sealed record AppSettings(AppTheme Theme = ThemeService.Default, bool FollowWindowsTheme = false,
-    bool UseCustomTheme = false, CustomThemeColors? CustomTheme = null)
+    bool UseCustomTheme = false, CustomThemeColors? CustomTheme = null,
+    AppDensity Density = AppDensity.Comfortable, AppInterfaceFont InterfaceFont = AppInterfaceFont.GoogleSansFlex,
+    AppCodeFont CodeFont = AppCodeFont.JetBrainsMono, int CodeFontSize = 13, bool CodeLigatures = false,
+    AppLanguage Language = AppLanguage.English)
 {
+    internal AppSettings Normalize() => this with
+    {
+        Density = Enum.IsDefined(Density) ? Density : AppDensity.Comfortable,
+        InterfaceFont = Enum.IsDefined(InterfaceFont) && AppearanceSettings.IsAvailable(InterfaceFont) ? InterfaceFont : AppInterfaceFont.GoogleSansFlex,
+        CodeFont = Enum.IsDefined(CodeFont) && AppearanceSettings.IsAvailable(CodeFont) ? CodeFont : AppCodeFont.JetBrainsMono,
+        CodeFontSize = Math.Clamp(CodeFontSize, 10, 24),
+        Language = Enum.IsDefined(Language) ? Language : AppLanguage.English,
+    };
+
     internal void Apply(IThemeService themes, Func<bool> isWindowsLight)
     {
         if (FollowWindowsTheme)
@@ -22,7 +34,7 @@ internal sealed class SettingsStore(string path)
 {
     private static readonly JsonSerializerOptions Options = new()
     {
-        Converters = { new JsonStringEnumConverter<AppTheme>(allowIntegerValues: false) },
+        Converters = { new JsonStringEnumConverter(allowIntegerValues: false) },
         WriteIndented = true,
     };
 
@@ -38,7 +50,7 @@ internal sealed class SettingsStore(string path)
         {
             using var stream = File.OpenRead(path);
             if (stream.Length > 256 * 1024) return new();
-            var settings = JsonSerializer.Deserialize<AppSettings>(stream, Options) ?? new();
+            var settings = (JsonSerializer.Deserialize<AppSettings>(stream, Options) ?? new()).Normalize();
             if (!Enum.IsDefined(settings.Theme)) settings = settings with { Theme = ThemeService.Default };
             if (settings.CustomTheme?.Derive() is not { } palette || ContrastRules.Check("Custom", palette).Any())
                 return settings with { UseCustomTheme = false, CustomTheme = null };
@@ -52,6 +64,7 @@ internal sealed class SettingsStore(string path)
 
     public bool TrySave(AppSettings settings)
     {
+        settings = settings.Normalize();
         var temporary = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
         try
         {

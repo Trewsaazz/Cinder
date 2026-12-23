@@ -38,6 +38,10 @@ graph is small for now. It covers C#, XAML and Rust.
 | [theme-collection-accessible.md](theme-collection-accessible.md) | The ten accessible themes (implemented; `design-tokens.json` holds the real values) |
 | [snapshots.md](snapshots.md) | How to render screens to PNG to review the design, and how to add a screen |
 | [roadmap.md](roadmap.md) | What is done, what is next, and the order of work |
+| [product-scope.md](product-scope.md) | Approved version 1 capabilities and limits |
+| [branding.md](branding.md) | Logo, brand colours and preliminary name screening |
+| [release-notes.md](release-notes.md) | Initial release candidate features |
+| [release-packaging.md](release-packaging.md) | Installer, MSIX, licensing and release prerequisites |
 | [performance.md](performance.md) | Phase 1 performance targets, 10 GiB benchmark results and how to repeat the run |
 | [known-bugs.md](known-bugs.md) | Runtime bugs found while testing. Code comments cite them as "known-bugs #N" |
 
@@ -59,5 +63,4 @@ Plans for substantial features go in `plans/<feature>.md` and are deleted once m
 
 ## Docs deliberately not copied from FireStudio yet
 
-`branding.md` (logo files; Cinder has no logo), release notes and the FireStudio-only plans and
-roadmaps. Add them when Cinder has the matching content.
+FireStudio-only plans and roadmaps remain specific to that product.
