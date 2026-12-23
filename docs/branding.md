@@ -1,11 +1,11 @@
 # Cinder identity
 
-Cinder uses an angular ember-shaped C around two log strokes. The charcoal tile, ember orange
-`#F97336` and warm highlight `#FFCE91` distinguish the product while fitting the inherited
-FireStudio design system. The application still supports all of its existing themes.
+Cinder uses the owner's supplied ember logo with its red, orange and gold gradient.
+The application still supports the existing FireStudio theme collection.
 
-The original vector master is [cinder.svg](../logos/cinder.svg). The raster logo is
-[cinder.png](../logos/cinder.png), the Windows executable icon is
+The supplied original PNG is [cinder-source.png](../logos/cinder-source.png).
+The shared website and app raster logo is [cinder.png](../logos/cinder.png), produced by
+cropping excess transparent padding and resizing the supplied art. The Windows executable icon is
 `src/Cinder.App/Assets/Cinder.ico`, and the scaled Store logos and original promotional
 and poster art are in `logos/MicrosoftStore/`.
 

@@ -25,7 +25,7 @@ What exists today. Add a row in the same change that adds a folder.
 | `src/Cinder.App/Features/Preferences/` | Appearance and language preferences, custom theme editor, settings and persistence |
 | `src/Cinder.App/Licensing/` | Signed lease validation, machine identity, HTTP client, persisted license service and license dialog |
 | `src/Cinder.App/Assets/`, `Resources/Strings*.resx` | Windows application icon, English and Spanish string resources |
-| `logos/` | Original Cinder SVG and PNG, Microsoft Store logos and promotional art |
+| `logos/` | Owner-supplied original Cinder PNG, optimized logo, Microsoft Store logos and promotional art |
 | `eng/installer/`, `eng/msix/`, `eng/package-release.ps1` | Installer and MSIX templates and release build tool |
 | `src/Cinder.App/Theming/` | Theme service, Windows monitor, swatches, colour wheel, custom palette derivation and control styles. `design-tokens.json` (the source), plus generated `Palettes/`, `Metrics.xaml`, `Icons.xaml`. Generated files are committed |
 | `src/Cinder.Palettes/` | Colour maths, palette derivation from seed colours, and the contrast rules |

@@ -35,9 +35,9 @@ fixed-width values. Forge is the default palette. All supported themes follow th
 
 - **Name: Cinder** everywhere, visible and internal (solution, projects, namespaces, executable,
   data folders). Chosen on 2026-12-20. Preliminary name screening is recorded in [branding.md](branding.md).
-- **Brand colour:** ember orange `#F97336`, charcoal `#22252B`, and warm highlight `#FFCE91`.
+- **Brand colour:** the red, orange and gold gradient in the supplied ember logo, with charcoal backgrounds in promotional art.
   The existing FireStudio palette collection and accessibility rules apply to the UI.
-- **Logo:** an original angular ember and two log strokes, under `logos/`.
+- **Logo:** the owner's supplied ember logo, under `logos/`.
 - **Wordmark:** "Cinder" in Google Sans Flex Display Medium.
 
 ## 3. Themes
