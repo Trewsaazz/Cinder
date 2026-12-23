@@ -7,11 +7,19 @@ using System.Windows.Media;
 using System.Windows.Threading;
 using System.ComponentModel;
 using Cinder.App.Features.Search;
+using Cinder.App.Resources;
 
 namespace Cinder.App.Features.LogViewer;
 
 public partial class LogViewerView : UserControl
 {
+    private static readonly DependencyProperty CodeLineHeightProperty = DependencyProperty.Register(
+        "CodeLineHeight", typeof(double), typeof(LogViewerView),
+        new PropertyMetadata(18.2, (sender, args) =>
+        {
+            var view = (LogViewerView)sender;
+            if (view.IsLoaded) view.Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () => _ = view.UpdateViewportAsync());
+        }));
     private ulong? _pendingMatch;
     private LogViewerViewModel? _subscribedModel;
     private bool _restoringScroll;
@@ -19,6 +27,7 @@ public partial class LogViewerView : UserControl
     public LogViewerView()
     {
         InitializeComponent();
+        SetResourceReference(CodeLineHeightProperty, "LineHeight.Code");
         DataContextChanged += OnModelChanged;
         Loaded += (_, _) => AttachModel();
         Unloaded += (_, _) => DetachModel();
@@ -104,6 +113,8 @@ public partial class LogViewerView : UserControl
 
     private void OnModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
+        if (e.PropertyName == nameof(LogViewerViewModel.IsStructured))
+            Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () => _ = UpdateViewportAsync());
         if (_pendingMatch.HasValue && e.PropertyName == nameof(LogViewerViewModel.DisplayRows))
             Dispatcher.BeginInvoke(DispatcherPriority.Loaded, ScrollToSelectedMatch);
     }
@@ -114,15 +125,20 @@ public partial class LogViewerView : UserControl
         var row = Model.DisplayRows.FirstOrDefault(item => item.Line.Number == match.LineNumber);
         if (row is null || !row.Highlights.Any(span => span.Selected)) return;
         TextScroll.UpdateLayout();
-        var container = TextRows.ItemContainerGenerator.ContainerFromItem(row);
+        var structured = Model.IsStructured ? Model.StructuredLines.FirstOrDefault(item => ReferenceEquals(item.Highlight, row)) : null;
+        if (Model.IsStructured && structured is null) return;
+        var container = structured is not null
+            ? StructuredTextRows.ItemContainerGenerator.ContainerFromItem(structured)
+            : TextRows.ItemContainerGenerator.ContainerFromItem(row);
         if (container is null || FindTextBlock(container) is not { } block) return;
         var selected = block.Inlines.OfType<Run>().FirstOrDefault(HighlightedText.IsSelected);
         if (selected is null) return;
         var rect = selected.ContentStart.GetCharacterRect(LogicalDirection.Forward);
         if (rect.IsEmpty) return;
-        if (rect.Left < TextScroll.HorizontalOffset || rect.Right > TextScroll.HorizontalOffset + TextScroll.ViewportWidth)
+        var columnOffset = Model.IsStructured ? block.TranslatePoint(new Point(0, 0), StructuredTextRows).X : 0;
+        if (rect.Left + columnOffset < TextScroll.HorizontalOffset || rect.Right + columnOffset > TextScroll.HorizontalOffset + TextScroll.ViewportWidth)
         {
-            TextScroll.ScrollToHorizontalOffset(Math.Max(0, rect.Left - 16));
+            TextScroll.ScrollToHorizontalOffset(Math.Max(0, rect.Left + columnOffset - 16));
             TextScroll.UpdateLayout();
         }
         _pendingMatch = null;
@@ -130,7 +146,7 @@ public partial class LogViewerView : UserControl
 
     private static TextBlock? FindTextBlock(DependencyObject parent)
     {
-        if (parent is TextBlock block) return block;
+        if (parent is TextBlock block && HighlightedText.GetRow(block) is not null) return block;
         for (var index = 0; index < VisualTreeHelper.GetChildrenCount(parent); index++)
             if (FindTextBlock(VisualTreeHelper.GetChild(parent, index)) is { } child) return child;
         return null;
@@ -148,10 +164,37 @@ public partial class LogViewerView : UserControl
 
     private Task UpdateViewportAsync()
     {
-        if (RowsHost.ActualHeight <= 0 || TryFindResource("LineHeight.Body") is not double height || height <= 0 || Model is not { } model)
+        if (RowsHost.ActualHeight <= 0 || GetValue(CodeLineHeightProperty) is not double height || height <= 0 || Model is not { } model)
             return Task.CompletedTask;
         var available = TextScroll?.ViewportHeight > 0 ? Math.Min(RowsHost.ActualHeight, TextScroll.ViewportHeight) : RowsHost.ActualHeight;
-        return model.ResizeViewportAsync((int)Math.Floor(available / height));
+        return model.ResizeViewportAsync((int)Math.Floor(available / height) - (model.IsStructured ? 1 : 0));
+    }
+
+    private void OnExport(object sender, RoutedEventArgs e)
+    {
+        if (Model is { } model) new ExportWindow(model) { Owner = Window.GetWindow(this) }.ShowDialog();
+    }
+
+    private void OnChooseFields(object sender, RoutedEventArgs e)
+    {
+        if (Model is not { } model) return;
+        var fields = model.StructuredFields.Concat(StructuredRows.Discover(model.VisibleLines)).Distinct().Take(64).ToArray();
+        var list = new ListBox { ItemsSource = fields, SelectionMode = SelectionMode.Multiple, MinHeight = 120, MaxHeight = 400 };
+        foreach (var field in model.StructuredFields) list.SelectedItems.Add(field);
+        var window = new Window
+        {
+            Title = Strings.Structured_Fields, Width = 400, SizeToContent = SizeToContent.Height,
+            Owner = Window.GetWindow(this), WindowStartupLocation = WindowStartupLocation.CenterOwner,
+        };
+        window.SetResourceReference(StyleProperty, "Window.Dialog");
+        var button = new Button { Content = Strings.Log_FormatApply, IsDefault = true, Margin = new Thickness(0, 8, 0, 0) };
+        button.SetResourceReference(StyleProperty, "Button.Primary");
+        button.Click += (_, _) => window.DialogResult = true;
+        var panel = new StackPanel { Margin = new Thickness(16) };
+        panel.Children.Add(list);
+        panel.Children.Add(button);
+        window.Content = panel;
+        if (window.ShowDialog() == true) model.SetStructuredFields(list.SelectedItems.Cast<string>().ToArray());
     }
 
     private async void OnScroll(object sender, ScrollEventArgs e)

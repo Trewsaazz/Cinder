@@ -27,6 +27,9 @@
                 <MenuItem Header="{x:Static res:Strings.Log_Open}" InputGestureText="{x:Static res:Strings.Log_OpenShortcut}"
                           Command="{Binding Commands[file.open]}" />
                 <MenuItem Header="{x:Static res:Strings.Merge_Command}" Command="{Binding Commands[file.merge]}" />
+                <MenuItem Header="{x:Static res:Strings.Session_Save}" IsEnabled="{Binding HasDocument}" Click="OnSaveSession" />
+                <MenuItem Header="{x:Static res:Strings.Session_Restore}" Click="OnRestoreSession" />
+                <MenuItem Header="{x:Static res:Strings.Session_Cancel}" IsEnabled="{Binding IsRestoringSession}" Command="{Binding CancelSessionCommand}" />
                 <MenuItem Header="{x:Static res:Strings.Log_CloseTab}" InputGestureText="{x:Static res:Strings.Log_CloseShortcut}"
                           Command="{Binding Commands[file.close]}" />
                 <MenuItem Header="{Binding SplitAction}" Command="{Binding Commands[log.split]}" />
@@ -34,6 +37,7 @@
                 <Separator />
                 <MenuItem Header="{x:Static res:Strings.Preferences_Open}" InputGestureText="{x:Static res:Strings.Preferences_Shortcut}"
                           Command="{Binding Commands[app.preferences]}" />
+                <MenuItem Header="{x:Static res:Strings.License_SectionTitle}" Click="OnLicense" />
             </MenuItem>
         </Menu>
         <Border DockPanel.Dock="Left" Margin="{DynamicResource Gap.Right.2}"
@@ -76,6 +80,11 @@
                     <Button DockPanel.Dock="Right" Content="{x:Static res:Strings.Common_Cancel}" Command="{Binding CancelOpenCommand}"
                             Style="{DynamicResource Button.Secondary}" Margin="{DynamicResource Gap.Left.2}" />
                     <TextBlock Text="{Binding OpeningStatus}" Style="{DynamicResource Text.Muted}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                </DockPanel>
+                <DockPanel DockPanel.Dock="Top" Visibility="{Binding IsRestoringSession, Converter={StaticResource BooleanVisibility}}">
+                    <Button DockPanel.Dock="Right" Content="{x:Static res:Strings.Common_Cancel}" Command="{Binding CancelSessionCommand}"
+                            Style="{DynamicResource Button.Secondary}" Margin="{DynamicResource Gap.Left.2}" />
+                    <TextBlock Text="{x:Static res:Strings.Session_Restoring}" Style="{DynamicResource Text.Muted}" VerticalAlignment="Center" />
                 </DockPanel>
                 <DockPanel DockPanel.Dock="Top" Visibility="{Binding HasDocument, Converter={StaticResource BooleanVisibility}}"
                            Margin="{DynamicResource Gap.Bottom.2}">

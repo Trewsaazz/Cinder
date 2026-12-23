@@ -32,6 +32,21 @@ internal sealed partial class FilterViewModel(ILogSession file, Func<ulong> inde
 
     public string ButtonLabel => IsActive ? Strings.Filter_Active : Strings.Filter_Title;
     public string AvailableDescription => string.Format(Strings.Filter_Available, Count);
+    internal SavedFilter CurrentDefinition => new(Query, Exclude, UseRegex, MatchCase);
+    internal SavedFilter? ActiveDefinition { get; private set; }
+
+    internal async Task RestoreAsync(SavedFilter filter, CancellationToken token)
+    {
+        Query = filter.Query;
+        Exclude = filter.Exclude;
+        UseRegex = filter.UseRegex;
+        MatchCase = filter.MatchCase;
+        IsVisible = true;
+        using var registration = token.Register(() => _scan?.Cancel());
+        token.ThrowIfCancellationRequested();
+        await ApplyAsync();
+        token.ThrowIfCancellationRequested();
+    }
 
     [RelayCommand] private void Show() { beginInspect?.Invoke(); IsVisible = !IsVisible; }
     [RelayCommand] private void Cancel() => _scan?.Cancel();
@@ -63,6 +78,7 @@ internal sealed partial class FilterViewModel(ILogSession file, Func<ulong> inde
             operation.Token.ThrowIfCancellationRequested();
             var cursor = candidate;
             _cursor = cursor;
+            ActiveDefinition = new(query, options.HasFlag(SearchOptions.ExcludeLines), options.HasFlag(SearchOptions.Regex), options.HasFlag(SearchOptions.MatchCase));
             candidate = null;
             IsActive = true;
             resumeIndex();
@@ -157,6 +173,7 @@ internal sealed partial class FilterViewModel(ILogSession file, Func<ulong> inde
         _scan?.Cancel(); _scan = null;
         var old = _cursor; _cursor = null; old?.Dispose();
         IsActive = false; IsScanning = false; Count = 0; Percent = 0; Status = null; Error = null;
+        ActiveDefinition = null;
     }
 
     public void Invalidate() => Reset();

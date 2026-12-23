@@ -19,7 +19,11 @@
     <FileVersion>0.1.0.0</FileVersion>
     <Company>Cinder</Company>
     <Product>Cinder</Product>
-    <!-- No ApplicationIcon yet: Cinder has no logo (docs/branding.md is not written). -->
+    <ApplicationIcon>Assets\Cinder.ico</ApplicationIcon>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(CinderLicensedRelease)' == 'true'">
+    <DefineConstants>$(DefineConstants);CINDER_LICENSED_RELEASE</DefineConstants>
   </PropertyGroup>
 
   <!--
@@ -53,6 +57,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Cinder.Palettes\Cinder.Palettes.csproj" />
+    <PackageReference Include="BouncyCastle.Cryptography" Version="2.7.0" GeneratePathProperty="true" />
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
     <PackageReference Include="System.IO.Hashing" Version="10.0.0" />
     <EmbeddedResource Include="Theming\design-tokens.json" LogicalName="Cinder.DesignTokens.json" />
@@ -66,6 +71,8 @@
     <None Include="..\..\third_party\FireStudio\LICENSE" Link="licenses\FireStudio\LICENSE"
           CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <None Include="..\..\third_party\fonts\**\OFL.txt" Link="licenses\%(RecursiveDir)OFL.txt"
+          CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="$(PkgBouncyCastle_Cryptography)\LICENSE.md" Link="licenses\BouncyCastle\LICENSE.md"
           CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
@@ -86,7 +93,7 @@
 
   <ItemGroup>
     <None Include="$(RepositoryRoot)target\$(CargoProfile)\cinder_core.dll" Link="cinder_core.dll"
-          CopyToOutputDirectory="PreserveNewest" Visible="false" />
+          CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Visible="false" />
   </ItemGroup>
 
 </Project>

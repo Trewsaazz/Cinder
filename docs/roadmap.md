@@ -12,8 +12,9 @@ bookmarks and notes, timestamp navigation and a timeline. Phase 4 follows growin
 from rotation and truncation. Phase 5 supports multiple file tabs, resizable split view, gzip and ZIP archives,
 and disk-backed timestamp merging.
 
-Phases 1 through 5 were approved and implemented. The remaining items are draft. Tick an item only
-when its acceptance criteria are met (AGENTS.md).
+The approved version 1 scope is implemented, including the additional structured log, export,
+saved filter/session and excerpt features. Release publication and identity verification are
+pending as documented below.
 
 ## Done
 
@@ -22,9 +23,7 @@ when its acceptance criteria are met (AGENTS.md).
 
 ## Phase 0: decisions and scaffolding
 
-- [ ] Product spec: what version 1 opens and does, and what it leaves out. The product goal and
-      Windows x64 platform are already recorded in [architecture.md](architecture.md), and initial
-      performance targets in [performance.md](performance.md); the full v1 scope still needs agreement.
+- [x] Approved [product scope](product-scope.md) for version 1, including the measured performance targets.
 - [x] Stack decision recorded in [architecture.md](architecture.md): Rust core, C API, WPF on .NET 10
 - [x] Solution, app, Rust core and test projects; `dotnet build Cinder.slnx`, `eng/run-tests.ps1`
       (`cargo test` and the app tests pass; the build runs `cargo build` first)
@@ -36,8 +35,8 @@ when its acceptance criteria are met (AGENTS.md).
 - [x] Screen snapshot tooling: `eng/snapshots.ps1`, `Snapshot` harness, [snapshots.md](snapshots.md),
       with welcome, open log, indexing, long-line, search, filter, annotation, timeline and follow
       states of the main window
-- [ ] Logo, brand colour and trademark check. The inherited FireStudio burgundy is provisional
-      (see [theme.md](theme.md)); Cinder still has no logo or window icon.
+- [x] Original Cinder logo, orange/charcoal brand, application icon and Store art.
+- [ ] Formal name/trademark clearance. Preliminary screening is recorded in [branding.md](branding.md).
 
 ## Phase 1: open and read a big file
 
@@ -79,15 +78,18 @@ when its acceptance criteria are met (AGENTS.md).
 
 - [x] Theme preferences with all 29 FireStudio palettes, Windows following, a custom theme maker,
       live preview, contrast checks and saved selections
-- [ ] Density, font and ligature preferences and Spanish translation. Compact density resources,
-      bundled fonts and English strings exist.
-- [ ] Licensing and account flow, as FireStudio's
-- [ ] Installer and Microsoft Store package, logo and store art
-- [ ] Listing on the EASystems website, release notes
+- [x] Density, interface and log fonts/size, ligature preferences, and complete Spanish resources.
+- [x] Cinder-specific signed trials, activation, offline leases, startup and periodic licensing
+      enforcement, account and license request flow. Production backend deployment is pending.
+- [x] Self-contained Windows x64 installer and unsigned Microsoft Store package built with local
+      validation identity, logo and Store art. See [release packaging](release-packaging.md).
+- [x] Bilingual EASystems catalog implementation and [release notes](release-notes.md).
+- [ ] Deploy licensing backend, confirm registered Partner Center identity, sign and publish
+      installers, verify clean-machine installation and Store listing.
 
-## Later, not scheduled
+## Additional approved version 1 features
 
-- Structured logs (JSON lines) shown as columns
-- Export the filtered view or a selection
-- Saved filters and sessions
-- Copy as a shareable excerpt
+- [x] Structured JSON lines as selectable columns with bounded parsing and original text.
+- [x] Cancellable export of completed filtered results or original line ranges, in UTF-8.
+- [x] Portable saved filters and file/archive sessions with pane assignments, format and position.
+- [x] Copy a bounded shareable excerpt with source path and inclusive original line range.

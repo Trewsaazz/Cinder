@@ -12,6 +12,8 @@ Phase 2 provides Find, incremental cancellable search results, next/previous nav
 match highlighting. Phase 3 includes include/exclude text or regex filters, labeled log levels,
 custom highlight rules, per-file bookmarks and notes, timestamp jumps and a timeline. Phase 4
 provides live following with pause/resume and recovery from rotation and truncation.
+Version 1 adds appearance and Spanish preferences, signed licensing, structured JSON columns,
+streaming export, bounded excerpts and portable filter/session files.
 
 ## Decided
 
@@ -178,7 +180,9 @@ File > Preferences (`Ctrl+,`) opens the Appearance picker. `Features/Preferences
 built-in swatches and owns the custom theme editor. `SettingsStore` atomically saves the last
 built-in, one custom theme and the active mode to `%LOCALAPPDATA%\Cinder\settings.json`.
 The app applies saved preferences at startup, then any valid `CINDER_THEME` override without saving
-it. While Windows following is enabled, `WindowsThemeMonitor` dispatches app-mode changes to the UI
+it. Density, UI/code fonts, code size and ligature preferences update the dynamic resource dictionaries
+and viewport line height. The saved English or Spanish language is applied on startup.
+While Windows following is enabled, `WindowsThemeMonitor` dispatches app-mode changes to the UI
 thread and selects Forge or Ignition. Turning it off restores the previous choice.
 
 `CustomThemeColors` uses the embedded tokens and the shared palette library to keep a starter's
@@ -186,6 +190,36 @@ hand-tuned overrides until a seed edit affects them. Local samples use a scoped 
 The app accepts a draft only after colour parsing and contrast checks pass. Closing the editor
 restores the original palette unless Apply saved the new one. The FireStudio controls and editor
 are adapted under the [included FireStudio notice and licence](../third_party/FireStudio/LICENSE).
+
+## Structured logs, export and saved sessions
+
+StructuredRows parses complete visible line slices with System.Text.Json, discovering up to
+64 top-level fields from sampled rows. The original source text remains available, including
+malformed and incomplete rows. The virtual viewer projects only its bounded page.
+
+LogTransfer reads existing raw or filtered result pages and streams one original line at a
+time, including successive character-aligned slices for long lines. Export writes UTF-8 with
+LF separators to a sibling temporary file and moves it into the chosen destination after
+completion; cancellation preserves an existing destination. Shareable excerpts carry the
+source path and inclusive original line range and are bounded to one million characters.
+Cinder guards open source paths against output writes.
+
+SessionFile serializes a versioned, size-limited JSON envelope for filter presets and
+sessions. ShellViewModel captures ordinary and archive tabs with exact ZIP member identity,
+format, navigation, filter, structured fields and split assignments. Restore reuses the
+existing open/index/filter workflow, reports unavailable paths and supports cancellation.
+Merged snapshots remain session-local.
+
+## Licensing
+
+The licensed release build uses ServerLicenseService and HttpLicenseApi to start a per-product,
+14-day trial or activate a key. The server signs Ed25519 leases including product, machine,
+tier, issue and expiry times. LeaseVerifier checks the signature, product, machine and dates;
+paid leases last at most 30 days. The local license JSON in LocalAppData stores the signed
+leases and activation key for renewal. The service checks in at startup and once per hour;
+the local standing is checked every minute. LicenseWindow gates access when required
+and offers activation, retry and the EASystems Cinder product/account link. Ordinary
+development builds run without enforcement. See [release packaging](release-packaging.md).
 
 ## Testing
 

@@ -26,6 +26,8 @@
 
     <!-- Body paragraphs use 1.4 times FontSize.Body. -->
     <sys:Double x:Key="LineHeight.Body">18.2</sys:Double>
+    <sys:Double x:Key="LineHeight.Code">18.2</sys:Double>
+    <sys:Boolean x:Key="Editor.CodeLigatures">False</sys:Boolean>
 
     <!-- Titles are Medium; SemiBold only for occasional emphasis. Never Bold. -->
     <FontWeight x:Key="FontWeight.Medium">Medium</FontWeight>

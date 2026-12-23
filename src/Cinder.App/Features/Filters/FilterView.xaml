@@ -11,6 +11,8 @@
             <Button Content="{x:Static res:Strings.Log_FormatApply}" Command="{Binding ApplyCommand}" Style="{DynamicResource Button.Secondary}" Margin="{DynamicResource Gap.Right.2}" />
             <Button Content="{x:Static res:Strings.Search_Cancel}" Command="{Binding CancelCommand}" IsEnabled="{Binding IsScanning}" Style="{DynamicResource Button.Secondary}" Margin="{DynamicResource Gap.Right.2}" />
             <Button Content="{x:Static res:Strings.Filter_Clear}" Command="{Binding ClearCommand}" Style="{DynamicResource Button.Secondary}" />
+            <Button Content="{x:Static res:Strings.Filter_SavePreset}" Click="OnSave" Style="{DynamicResource Button.Secondary}" Margin="{DynamicResource Gap.Left.2}" />
+            <Button Content="{x:Static res:Strings.Filter_LoadPreset}" Click="OnLoad" Style="{DynamicResource Button.Secondary}" Margin="{DynamicResource Gap.Left.2}" />
         </WrapPanel>
         <WrapPanel Margin="{DynamicResource Gap.Bottom.2}">
             <CheckBox Content="{x:Static res:Strings.Filter_Exclude}" IsChecked="{Binding Exclude}" Margin="{DynamicResource Gap.Right.3}" />

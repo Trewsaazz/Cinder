@@ -14,6 +14,7 @@ using Cinder.App.Features.Preferences;
 using Cinder.App.Features.Archives;
 using System.IO.Compression;
 using System.Text;
+using Cinder.App.Licensing;
 
 namespace Cinder.App.Tests.Snapshots;
 
@@ -71,6 +72,49 @@ public class ScreenSnapshots
     [Theory]
     [MemberData(nameof(Themes))]
     public void Preferences_Appearance(AppTheme theme) => RenderPreferences(theme, false);
+
+    [Theory]
+    [MemberData(nameof(Themes))]
+    public void Preferences_Spanish(AppTheme theme)
+    {
+        var previous = Cinder.App.Resources.Strings.Culture;
+        try
+        {
+            Cinder.App.Resources.Strings.Culture = System.Globalization.CultureInfo.GetCultureInfo("es");
+            RenderPreferences(theme, false, "appearance-es");
+        }
+        finally { Cinder.App.Resources.Strings.Culture = previous; }
+    }
+
+    [Theory]
+    [MemberData(nameof(Themes))]
+    public void MainWindow_JsonColumns(AppTheme theme) => RenderMainWindow(theme, "main-window-json");
+
+    [Theory]
+    [MemberData(nameof(Themes))]
+    public void License_Gate(AppTheme theme) => Sta.Run(() =>
+    {
+        using var errors = new BindingErrors();
+        using var motion = MotionSettings.Current.OverrideForTest(false);
+        var window = new LicenseWindow(new UnverifiedLicenseService(""), true) { ShowActivated = false, Left = -10000, Top = -10000 };
+        ThemeHost.Apply(window.Resources, theme);
+        try { window.Show(); Snapshot.RenderWindow(window, theme, "license-gate"); Assert.Empty(errors.Messages); }
+        finally { window.Close(); }
+    });
+
+    [Theory]
+    [MemberData(nameof(Themes))]
+    public void Export_Range(AppTheme theme) => Sta.Run(() =>
+    {
+        using var errors = new BindingErrors();
+        using var motion = MotionSettings.Current.OverrideForTest(false);
+        using var model = new LogViewerViewModel("sample.log", new FakeLogSession("first\nsecond\nthird"), "");
+        model.IndexAsync().GetAwaiter().GetResult();
+        var window = new ExportWindow(model) { ShowActivated = false, Left = -10000, Top = -10000 };
+        ThemeHost.Apply(window.Resources, theme);
+        try { window.Show(); Snapshot.RenderWindow(window, theme, "export-range"); Assert.Empty(errors.Messages); }
+        finally { window.Close(); }
+    });
 
     [Theory]
     [MemberData(nameof(Themes))]
@@ -134,7 +178,7 @@ public class ScreenSnapshots
         finally { directory.Delete(recursive: true); }
     });
 
-    private static void RenderPreferences(AppTheme theme, bool editor) => Sta.Run(() =>
+    private static void RenderPreferences(AppTheme theme, bool editor, string? screen = null) => Sta.Run(() =>
     {
         using var errors = new BindingErrors();
         using var motion = MotionSettings.Current.OverrideForTest(false);
@@ -153,7 +197,7 @@ public class ScreenSnapshots
             try
             {
                 window.Show();
-                Snapshot.RenderWindow(window, theme, editor ? "theme-editor" : "appearance");
+                Snapshot.RenderWindow(window, theme, screen ?? (editor ? "theme-editor" : "appearance"));
                 Assert.Empty(errors.Messages);
             }
             finally { window.Close(); }
@@ -168,6 +212,9 @@ public class ScreenSnapshots
 
         var text = string.Join('\n', Enumerable.Range(1, 200).Select(i =>
             $"2026-12-21 12:30:{i % 60:00}.000 INFO  Request {i:0000} completed successfully"));
+        if (screen == "main-window-json")
+            text = string.Join('\n', Enumerable.Range(1, 80).Select(i => System.Text.Json.JsonSerializer.Serialize(new
+            { time = $"12:30:{i % 60:00}", level = i % 4 == 0 ? "WARN" : "INFO", message = $"Request {i:0000}", durationMs = i * 7 })));
         if (screen == "main-window-long-line")
             text = "2026-12-21 12:30:00.000 INFO  Long payload " + string.Concat(Enumerable.Repeat("sample-data-", 2500)) + " END\n" + text;
         if (screen == "main-window-search")
@@ -211,6 +258,7 @@ public class ScreenSnapshots
         var opening = screen == "main-window" ? Task.CompletedTask : shell.OpenPathAsync(@"C:\Logs\application.log");
         if (screen != "main-window-indexing")
             opening.GetAwaiter().GetResult();
+        if (screen == "main-window-json") shell.Document!.IsStructured = true;
         if (screen is "main-window-split" or "main-window-split-tools")
         {
             shell.OpenPathAsync(@"C:\Logs\worker.log").GetAwaiter().GetResult();

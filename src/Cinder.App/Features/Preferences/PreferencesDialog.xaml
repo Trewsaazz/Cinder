@@ -24,6 +24,38 @@
             <StackPanel>
                 <TextBlock Text="{x:Static res:Strings.Preferences_Appearance}" Style="{DynamicResource Text.Subtitle}"
                            Margin="{DynamicResource Gap.Bottom.3}" />
+                <WrapPanel Margin="{DynamicResource Gap.Bottom.3}">
+                    <StackPanel Width="172" Margin="{DynamicResource Gap.Right.2}">
+                        <Label Content="{x:Static res:Strings.Preferences_Language}" Target="{Binding ElementName=LanguageChoice}" />
+                        <ComboBox x:Name="LanguageChoice" ItemsSource="{Binding Languages}" DisplayMemberPath="Label"
+                                  SelectedValuePath="Value" SelectedValue="{Binding Language}" />
+                    </StackPanel>
+                    <StackPanel Width="172" Margin="{DynamicResource Gap.Right.2}">
+                        <Label Content="{x:Static res:Strings.Preferences_Density}" Target="{Binding ElementName=DensityChoice}" />
+                        <ComboBox x:Name="DensityChoice" ItemsSource="{Binding Densities}" DisplayMemberPath="Label"
+                                  SelectedValuePath="Value" SelectedValue="{Binding Density}" />
+                    </StackPanel>
+                    <StackPanel Width="210">
+                        <Label Content="{x:Static res:Strings.Preferences_InterfaceFont}" Target="{Binding ElementName=InterfaceFontChoice}" />
+                        <ComboBox x:Name="InterfaceFontChoice" ItemsSource="{Binding InterfaceFonts}" DisplayMemberPath="Label"
+                                  SelectedValuePath="Value" SelectedValue="{Binding InterfaceFont}" />
+                    </StackPanel>
+                </WrapPanel>
+                <TextBlock Text="{x:Static res:Strings.Preferences_RestartLanguage}" TextWrapping="Wrap" Style="{DynamicResource Text.Muted}"
+                           Visibility="{Binding LanguageRestartRequired, Converter={StaticResource BoolToVisibility}}" Margin="{DynamicResource Gap.Bottom.2}" />
+                <WrapPanel Margin="{DynamicResource Gap.Bottom.3}">
+                    <StackPanel Width="210" Margin="{DynamicResource Gap.Right.2}">
+                        <Label Content="{x:Static res:Strings.Preferences_CodeFont}" Target="{Binding ElementName=CodeFontChoice}" />
+                        <ComboBox x:Name="CodeFontChoice" ItemsSource="{Binding CodeFonts}" DisplayMemberPath="Label"
+                                  SelectedValuePath="Value" SelectedValue="{Binding CodeFont}" />
+                    </StackPanel>
+                    <StackPanel Width="120" Margin="{DynamicResource Gap.Right.2}">
+                        <Label Content="{x:Static res:Strings.Preferences_CodeFontSize}" Target="{Binding ElementName=CodeFontSizeChoice}" />
+                        <ComboBox x:Name="CodeFontSizeChoice" ItemsSource="{Binding CodeFontSizes}" SelectedItem="{Binding CodeFontSize}" />
+                    </StackPanel>
+                    <CheckBox Content="{x:Static res:Strings.Preferences_CodeLigatures}" IsChecked="{Binding CodeLigatures}" VerticalAlignment="Bottom"
+                              Margin="{DynamicResource Gap.Bottom.1}" />
+                </WrapPanel>
                 <CheckBox x:Name="FollowWindowsThemeBox" IsChecked="{Binding FollowWindowsTheme}"
                           Content="{x:Static res:Strings.Preferences_FollowWindowsTheme}"
                           ToolTip="{x:Static res:Strings.Preferences_FollowWindowsThemeHint}"
